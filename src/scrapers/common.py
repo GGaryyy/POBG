@@ -273,12 +273,17 @@ def file_lock(path: Path):
 if os.name == "nt":
     import msvcrt
 
+    # Windows locks a byte range, and a locked range cannot even be read: lock one byte far past the
+    # text the holder writes, so the file can still be read while the lock is held.
+    WINDOWS_LOCK_OFFSET = 1 << 30
+
     def _lock_fd(fd: int) -> None:
-        os.lseek(fd, 0, os.SEEK_SET)
+        os.lseek(fd, WINDOWS_LOCK_OFFSET, os.SEEK_SET)
         msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        os.lseek(fd, 0, os.SEEK_SET)
 
     def _unlock_fd(fd: int) -> None:
-        os.lseek(fd, 0, os.SEEK_SET)
+        os.lseek(fd, WINDOWS_LOCK_OFFSET, os.SEEK_SET)
         msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
 else:
     import fcntl

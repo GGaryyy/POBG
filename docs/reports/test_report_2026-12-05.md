@@ -41,4 +41,18 @@ Failures fixed during the run: the gear weapon taking both the skill's requireme
 (the gear's now wins); a minion conversion checked against the player's types; 23 review findings (see
 `code_review_2026-12-05.md`).
 
-Not tested: the fit check in a build asked through Claude Code or Codex; the CI on GitHub.
+## First CI run (push of 0.16.0, run 47466096176)
+
+| Job | Result |
+|---|---|
+| ruff | passed |
+| pytest Linux, Python 3.12 / 3.10 | passed |
+| pytest macOS, Python 3.12 | passed |
+| pytest Windows, Python 3.12 | 5 failed, 2,097 passed |
+
+The Windows failures: two from a real bug (the lock covered the bytes its own text was written to, so the file
+could not be read while locked; fixed in the lock), three from tests assuming POSIX (an extensionless `uv`
+script, a Homebrew symlink layout, permission bits; those parts skipped on Windows with the reason). The fix is
+verified on Linux; on Windows it is verified by the next CI run.
+
+Not tested: the fit check in a build asked through Claude Code or Codex.

@@ -222,6 +222,7 @@ def test_uv_missing_is_an_error_before_anything_is_written(setup, capsys):
     assert not setup["config"].exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows finds programs by extension (uv.exe): an extensionless script is not one")
 def test_uv_is_taken_from_path_when_uv_run_did_not_name_it(setup, capsys):
     uv = setup["uv"].with_name("uv")
     uv.write_text("#!/bin/sh\n")
@@ -231,6 +232,7 @@ def test_uv_is_taken_from_path_when_uv_run_did_not_name_it(setup, capsys):
     assert code == 0 and out["server"]["command"] == str(uv.absolute())
 
 
+@pytest.mark.skipif(os.name == "nt", reason="a Homebrew-style symlinked uv is a macOS and Linux layout")
 def test_uv_keeps_the_stable_link_and_not_the_versioned_file_behind_it(setup, capsys, tmp_path):
     versioned = tmp_path / "Cellar" / "uv" / "0.13.7" / "uv"
     versioned.parent.mkdir(parents=True)
@@ -297,7 +299,8 @@ def test_a_linked_config_keeps_its_link_and_the_target_is_updated(setup, capsys,
     code, out = run(setup, capsys)
     assert code == 0 and setup["config"].is_symlink()
     assert json.loads(target.read_text(encoding="utf-8"))["mcpServers"]["pobg"] == entry(setup)
-    assert stat.S_IMODE(os.stat(target).st_mode) == 0o640
+    if os.name != "nt":                      # Windows has no POSIX permission bits to keep
+        assert stat.S_IMODE(os.stat(target).st_mode) == 0o640
     assert Path(out["backup"]).parent == target.parent and json.loads(Path(out["backup"]).read_text()) == EXISTING
 
 

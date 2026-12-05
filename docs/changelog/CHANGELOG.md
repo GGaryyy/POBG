@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/). Versioning: [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- Windows: the data lock (`file_lock`) locked the first byte of the lock file, the same byte its text starts at,
+  so nothing could read the file while an update ran. It now locks a byte far past the text. Found by the first
+  CI run on Windows.
+- Tests: three Claude Desktop installer tests assumed POSIX (an extensionless `uv` script, a Homebrew symlink
+  layout, permission bits); those parts are skipped on Windows with the reason, the rest still runs there.
+
 ## [0.16.0] - 2026-12-05
 
 Passives and gear modifiers must fit the main skill (`docs/plan_skill_fit.md`). A PoB tutorial (DevilCat,
