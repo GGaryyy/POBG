@@ -68,6 +68,11 @@ Answer in the user's language. The tools accept English and 繁體中文 names.
    For a staged build plan the end of the last stage first, then each earlier stage: pass the
    stage's level as `max_level` to `gems_by`, `supports_for`, `items_by` and `modifiers_for`, so
    every choice can be had by then, and give a skill at most the stage's `support_sockets` supports.
+   Once the main skill is chosen, pass it as `main_skill` to `passives_with_stat` and
+   `modifiers_for`: each result's `fit` says whether the skill can use it. A skill's tags say what
+   it is (Attack, Projectile, Melee), not what damage it deals: an attack deals its weapon's
+   physical damage plus whatever gear, supports and conversions add, so cold or elemental bonuses
+   need a cold source in the build.
 3. Call `verify_build` with **every** gem, passive, item (`items`) and target modifier
    (`affixes`) the draft uses, in **one** call so the answer has one source list (`lang`: `en`
    or `zh-tw`, matching the answer). Lists take 40 entries, `affixes` 60 (ten slots × 6).
@@ -76,7 +81,12 @@ Answer in the user's language. The tools accept English and 繁體中文 names.
    For a staged build pass the last stage's level as `character_level`: what comes back in
    `too_early` (with `from_level`) is dropped or moved to a later stage.
 4. For each entry in `unverified`: drop the name, or replace it from its `suggestions` or a new
-   search, then call `verify_build` again with the final list. At most two rounds; after that,
+   search. Pass `main_skill` and read `skill_fit`: replace every name in `replace`
+   (`not_for_this_skill`: the skill lacks the tag or the weapon; `no_damage_of_this_type`: the
+   build deals none of that type: replace it, or add a source of that type, such as added damage
+   on gear, and say why). For a name in `partly`, say which of its bonuses the skill does not get,
+   or pick a better one. The answer says in one line that passives and modifiers were checked
+   against the main skill's tags and damage types. Then call `verify_build` again with the final list. At most two rounds; after that,
    drop whatever is still unverified.
 5. Call `path_to` with the class (or ascendancy) and the verified passives. Report the points
    it returns against the limits (`points.passive`, `points.ascendancy`) and the allocation

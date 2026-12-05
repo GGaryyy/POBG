@@ -1,0 +1,445 @@
+{
+  "notes": "Rules that decide whether a passive line or a gear modifier can raise the damage of the main skill. These are POBG's own reading rules, not game data: the facts they read (skill tags, weapon requirements, conversions, modifier and passive text) all come from poe2db. Patterns are case-insensitive regular expressions over one English stat line. Written 2026-12-05 from the wording of the 0.5.5 passive tree and modifiers; plan docs/plan_skill_fit.md.",
+  "offensive": {
+    "why": "A line is about the skill's damage when it names damage, a speed the skill uses, critical hits, accuracy, penetration or area. Other lines (life, resistances, attributes, movement) are not judged. Levels of skills count too: a higher level means more damage.",
+    "patterns": [
+      "\\bdamage\\b",
+      "attack speed",
+      "cast speed",
+      "skill speed",
+      "critical",
+      "accuracy",
+      "penetrat",
+      "projectile speed",
+      "area of effect",
+      "\\bexposure\\b",
+      "\\blevel of all\\b",
+      "\\bmagnitude\\b"
+    ]
+  },
+  "defensive": {
+    "why": "Damage the character takes or avoids, or damage enemies deal, is defence: it never needs the skill's tags. Leech recovers life or mana from damage dealt: it is sustain, not damage.",
+    "patterns": [
+      "damage taken",
+      "^take\\b",
+      "\\byou take\\b",
+      "damage from",
+      "enemies .*deal",
+      "to deal .*less",
+      "causes enemies",
+      "\\barmour\\b.*\\bapplies\\b",
+      "\\bleech",
+      "against you",
+      "damage reduction",
+      "maximum resistances?",
+      "\\bprevented\\b",
+      "been hit\\b",
+      "\\bdefend",
+      "accuracy penalty",
+      "\\bevasion\\b.*\\bgrants?\\b"
+    ]
+  },
+  "not_judged": {
+    "why": "Damage that does not follow the main skill's tags, or depends on mechanics a tag cannot show: damage over time and ailments, thorns, damage the character's allies deal. Reported as cannot_judge, never as not fitting.",
+    "patterns": [
+      "over time",
+      "\\bthorns\\b",
+      "\\bignite",
+      "\\bbleed",
+      "\\bpoison",
+      "ailment magnitude",
+      "allies in your presence",
+      "\\breflect"
+    ]
+  },
+  "situational": {
+    "why": "A clause that only applies in some situations: the line is judged on the rest of it and flagged situational. A clause at the very start is not cut (the line would lose its subject), and a clause that names a weapon or a 'next … attack' still counts as a requirement.",
+    "patterns": [
+      "\\bagainst\\b.*$",
+      "\\bwhile\\b.*$",
+      "\\bif you\\b.*$",
+      "\\bif\\b.*$",
+      "\\bwhen\\b.*$",
+      "\\bfor each\\b.*$",
+      "\\bper\\b.*$",
+      "\\bduring\\b.*$",
+      "\\bon (?:full|low) life\\b.*$",
+      "\\bfurther than\\b.*$",
+      "\\bwithin\\b.*$",
+      "\\bto your next\\b.*$",
+      "\\bup to\\b.*$"
+    ]
+  },
+  "owners": {
+    "why": "Lines about what something else deals belong to that thing: only a main skill of that kind gets them, whatever other words follow. A line saying a bonus also applies to you is for you.",
+    "rules": [
+      {
+        "pattern": "\\bminions?\\b",
+        "tag": "Minion"
+      },
+      {
+        "pattern": "\\bcompanions?\\b",
+        "tag": "Companion"
+      },
+      {
+        "pattern": "\\btotems?\\b|\\bballista",
+        "tag": "Totem"
+      }
+    ],
+    "ignore_if": "\\bapply to you\\b"
+  },
+  "skill_tags": {
+    "why": "Words that name a kind of skill. The main skill must carry the tag (its tags are on its gem page).",
+    "rules": [
+      {
+        "pattern": "\\battacks?\\b",
+        "tag": "Attack"
+      },
+      {
+        "pattern": "\\bspells?\\b",
+        "tag": "Spell"
+      },
+      {
+        "pattern": "\\bprojectiles?\\b",
+        "tag": "Projectile"
+      },
+      {
+        "pattern": "\\bmelee\\b",
+        "tag": "Melee"
+      },
+      {
+        "pattern": "\\barea\\b",
+        "tag": "AoE"
+      },
+      {
+        "pattern": "\\bchannelling\\b",
+        "tag": "Channelling"
+      },
+      {
+        "pattern": "\\bwarcr(?:y|ies)\\b",
+        "tag": "Warcry"
+      },
+      {
+        "pattern": "\\bslams?\\b",
+        "tag": "Slam"
+      },
+      {
+        "pattern": "\\bstrikes?\\b",
+        "tag": "Strike"
+      },
+      {
+        "pattern": "\\bhazards?\\b",
+        "tag": "Hazard"
+      },
+      {
+        "pattern": "\\bgrenades?\\b",
+        "tag": "Grenade"
+      },
+      {
+        "pattern": "\\bheralds?\\b",
+        "tag": "Herald"
+      },
+      {
+        "pattern": "\\bcommand skills?\\b",
+        "tag": "Command"
+      },
+      {
+        "pattern": "\\bplant skills?\\b",
+        "tag": "Plant"
+      },
+      {
+        "pattern": "\\bshapeshift",
+        "tag": "Shapeshift"
+      },
+      {
+        "pattern": "\\bcurses?\\b",
+        "tag": "Curse"
+      },
+      {
+        "pattern": "\\bmarks?\\b",
+        "tag": "Mark"
+      },
+      {
+        "pattern": "\\baccuracy\\b",
+        "tag": "Attack"
+      },
+      {
+        "pattern": "\\bcast speed\\b",
+        "tag": "Spell"
+      }
+    ]
+  },
+  "weapons": {
+    "why": "Damage with a weapon type is damage of attacks made with that weapon. A spell never gets it; an attack gets it when the build uses that weapon.",
+    "rules": [
+      {
+        "pattern": "\\bbows?\\b",
+        "classes": [
+          "Bows"
+        ]
+      },
+      {
+        "pattern": "\\bcrossbows?\\b",
+        "classes": [
+          "Crossbows"
+        ]
+      },
+      {
+        "pattern": "\\bspears?\\b",
+        "classes": [
+          "Spears"
+        ]
+      },
+      {
+        "pattern": "\\bquarterstaves\\b|\\bquarterstaff\\b",
+        "classes": [
+          "Quarterstaves"
+        ]
+      },
+      {
+        "pattern": "\\bmaces?\\b",
+        "classes": [
+          "One Hand Maces",
+          "Two Hand Maces"
+        ]
+      },
+      {
+        "pattern": "\\bswords?\\b",
+        "classes": [
+          "One Hand Swords",
+          "Two Hand Swords"
+        ]
+      },
+      {
+        "pattern": "\\baxes?\\b",
+        "classes": [
+          "One Hand Axes",
+          "Two Hand Axes"
+        ]
+      },
+      {
+        "pattern": "\\bflails?\\b",
+        "classes": [
+          "Flails"
+        ]
+      },
+      {
+        "pattern": "\\bdaggers?\\b",
+        "classes": [
+          "Daggers"
+        ]
+      },
+      {
+        "pattern": "\\bclaws?\\b",
+        "classes": [
+          "Claws"
+        ]
+      },
+      {
+        "pattern": "\\btalismans?\\b",
+        "classes": [
+          "Talismans"
+        ]
+      },
+      {
+        "pattern": "\\bunarmed\\b",
+        "classes": [
+          "Unarmed"
+        ]
+      },
+      {
+        "pattern": "one handed weapons?",
+        "classes": [
+          "One Hand Maces",
+          "One Hand Swords",
+          "One Hand Axes",
+          "Flails",
+          "Daggers",
+          "Claws",
+          "Spears",
+          "Wands",
+          "Sceptres"
+        ]
+      },
+      {
+        "pattern": "two handed weapons?",
+        "classes": [
+          "Two Hand Maces",
+          "Two Hand Swords",
+          "Two Hand Axes",
+          "Quarterstaves",
+          "Bows",
+          "Crossbows",
+          "Staves",
+          "Talismans"
+        ]
+      }
+    ]
+  },
+  "damage_types": {
+    "why": "Damage of a type needs the build to deal that type: from the skill's tags and conversions, the weapon of an attack, added or extra damage on gear, supports and passives. Elemental is any of fire, cold and lightning.",
+    "rules": [
+      {
+        "pattern": "\\bfire\\b",
+        "type": "fire"
+      },
+      {
+        "pattern": "\\bcold\\b",
+        "type": "cold"
+      },
+      {
+        "pattern": "\\blightning\\b",
+        "type": "lightning"
+      },
+      {
+        "pattern": "\\bchaos\\b",
+        "type": "chaos"
+      },
+      {
+        "pattern": "\\bphysical\\b",
+        "type": "physical"
+      },
+      {
+        "pattern": "\\belemental\\b",
+        "type": "elemental"
+      }
+    ],
+    "elemental": [
+      "fire",
+      "cold",
+      "lightning"
+    ]
+  },
+  "sources": {
+    "why": "Text that makes a build deal a damage type: the type named after these words is dealt. Read from the main skill's own lines, the gear's target modifiers, weapon lines, supports and passives. A conversion or extra damage taken from one type needs the build to deal that type first. A source that names a kind of skill (Attacks gain …, to Spells) feeds only that kind; one for thorns is not the skill's damage; one with a situational clause is marked conditional.",
+    "patterns": [
+      "converts? .*? to (fire|cold|lightning|chaos|physical)\\b",
+      "converted to (fire|cold|lightning|chaos|physical)\\b",
+      "as extra (fire|cold|lightning|chaos|physical)\\b",
+      "adds? .*?\\b(fire|cold|lightning|chaos|physical) damage",
+      "\\badded (fire|cold|lightning|chaos|physical) damage",
+      "gain .*? as (?:extra )?(fire|cold|lightning|chaos|physical)\\b"
+    ],
+    "only_for": [
+      {
+        "pattern": "\\bto attacks\\b",
+        "tag": "Attack"
+      },
+      {
+        "pattern": "\\bto spells\\b",
+        "tag": "Spell"
+      }
+    ],
+    "from_type": "(?:\\bof|\\bconverts?)\\s+(fire|cold|lightning|chaos|physical|elemental)\\s+damage",
+    "all_elements": "extra damage of all elements"
+  },
+  "weapon_classes": [
+    "Bows",
+    "Crossbows",
+    "Spears",
+    "Quarterstaves",
+    "One Hand Maces",
+    "Two Hand Maces",
+    "One Hand Swords",
+    "Two Hand Swords",
+    "One Hand Axes",
+    "Two Hand Axes",
+    "Flails",
+    "Daggers",
+    "Claws",
+    "Talismans",
+    "Wands",
+    "Staves",
+    "Sceptres"
+  ],
+  "debuffs": {
+    "why": "Enemies taking more damage (curses, marks, ground effects) depends on another skill or effect, not on the main skill's tags: reported as cannot_judge.",
+    "patterns": [
+      "\\benem(?:y|ies)\\b.*\\btaken?\\b"
+    ]
+  },
+  "clause_tags": {
+    "why": "Requirements that sit inside a situational clause and still decide who gets the bonus.",
+    "rules": [
+      {
+        "pattern": "\\bnext melee attack\\b",
+        "tag": "Melee"
+      },
+      {
+        "pattern": "\\bnext (?:ranged )?attack\\b",
+        "tag": "Attack"
+      },
+      {
+        "pattern": "\\bnext spell\\b",
+        "tag": "Spell"
+      }
+    ]
+  },
+  "tag_phrases": {
+    "why": "Phrases that name skill tags, read before the single words: 'Attack and Cast Speed' is either kind; 'Cold Skills' or 'Elemental Skills' needs the skill's tag, not a damage type dealt; damage 'with this Weapon' is attack damage.",
+    "rules": [
+      {
+        "pattern": "\\battack and cast speed\\b",
+        "any": [
+          "Attack",
+          "Spell"
+        ]
+      },
+      {
+        "pattern": "\\belemental (?:spell )?skills?\\b",
+        "any": [
+          "Fire",
+          "Cold",
+          "Lightning"
+        ]
+      },
+      {
+        "pattern": "\\bfire (?:spell )?skills?\\b",
+        "any": [
+          "Fire"
+        ]
+      },
+      {
+        "pattern": "\\bcold (?:spell )?skills?\\b",
+        "any": [
+          "Cold"
+        ]
+      },
+      {
+        "pattern": "\\blightning (?:spell )?skills?\\b",
+        "any": [
+          "Lightning"
+        ]
+      },
+      {
+        "pattern": "\\bchaos (?:spell )?skills?\\b",
+        "any": [
+          "Chaos"
+        ]
+      },
+      {
+        "pattern": "\\bphysical (?:spell )?skills?\\b",
+        "any": [
+          "Physical"
+        ]
+      },
+      {
+        "pattern": "\\bwith this weapon\\b",
+        "any": [
+          "Attack"
+        ]
+      }
+    ]
+  },
+  "penalty": {
+    "why": "A line that lowers something (reduced, less) is a cost, not a bonus: it is never a reason to replace a passive.",
+    "pattern": "\\b(?:reduced|less)\\b"
+  },
+  "minion_skill": {
+    "why": "A minion skill's damage is dealt by its minions: lines that raise your own damage do not reach them, even when the skill is also a spell. Such lines are cannot_judge for any skill with the Minion tag."
+  },
+  "full_conversion": {
+    "why": "A skill that converts all of its physical damage deals none: whether bonuses to physical damage still apply to the converted damage is a game rule the data does not hold, so physical lines are cannot_judge for it.",
+    "pattern": "converts? 100 ?% of physical"
+  }
+}

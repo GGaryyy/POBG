@@ -94,7 +94,7 @@ normally after a game patch. A running server makes no network request unless `r
 How the requests are made:
 
 - poe2db and GitHub requests identify themselves as
-  `POBG/0.15 (+https://github.com/GGaryyy/POBG; research scraper)`, wait 0.8 s
+  `POBG/0.16 (+https://github.com/GGaryyy/POBG; research scraper)`, wait 0.8 s
   before every page or file (0.3 s before a hover snippet) and make at most three attempts.
   `refresh_gem` waits the same 0.8 s, one request at a time.
 - poe2db's `robots.txt` disallows only `/*/marked` and `/*/markdown_history`; neither is
@@ -156,6 +156,11 @@ uv sync
 uv run pytest            # offline, synthetic fixtures only
 uv run ruff check .
 ```
+
+CI (`.github/workflows/ci.yml`, plan `docs/plan_ci.md`) runs the same on every push to `main` and every
+pull request: `ruff check src tests` once, and the tests on Linux, Windows and macOS with Python 3.12, plus
+Linux with Python 3.10 (the oldest `pyproject.toml` allows). `uv sync --locked` fails when `uv.lock` does not
+match `pyproject.toml`. The tests need no network, no secrets and never read `data/`.
 
 Layout: `src/catalog/` (source catalog, probe, entity index), `src/scrapers/` (collectors),
 `src/kg/` (stat index, knowledge graph), `src/tools/` (lookup service, build tools, PoB export

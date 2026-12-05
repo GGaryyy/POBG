@@ -143,14 +143,18 @@ def get_passive(slug_or_id: str) -> dict:
 @server.tool(title="Passives that give a stat", annotations=READ_ONLY)
 @_user_errors
 def passives_with_stat(query: str, lang: str | None = None, kind: str | None = None,
-                       include_without_page: bool = False, limit: int = 50) -> dict:
+                       include_without_page: bool = False, limit: int = 50, main_skill: str | None = None) -> dict:
     """Which passive nodes give a stat, e.g. "attack speed", "critical hit chance", "攻擊速度".
     Results are grouped by stat family; nodes with a poe2db page are listed first, small /
     attribute nodes (PoB2 data) are summarised unless include_without_page is true.
     kind narrows to increased, reduced, more, less, flat, flat_percent, chance, of, ...; when no
-    stat has that kind the result lists `available_kinds`. At most 100 nodes per list."""
-    return service().passives_with_stat(query, lang=lang, kind=kind,
-                                        include_without_page=include_without_page, limit=limit)
+    stat has that kind the result lists `available_kinds`. At most 100 nodes per list.
+    main_skill (a skill gem) adds `fit` to each node: whether its line can raise that skill's
+    damage (fits, not_for_this_skill, no_damage_of_this_type: the skill deals none of that type
+    by itself, cannot_judge)."""
+    result = service().passives_with_stat(query, lang=lang, kind=kind,
+                                          include_without_page=include_without_page, limit=limit)
+    return build_tools().fit_marks(result, main_skill, "passives") if main_skill else result
 
 
 @server.tool(title="Glossary explanation", annotations=READ_ONLY)
@@ -202,19 +206,20 @@ def reference_builds(class_name: str | None = None, main_skill: str | None = Non
 def verify_build(gems: list[str] | None = None, passives: list[str] | None = None,
                  lang: str | None = None, items: list[str] | None = None,
                  affixes: list[str] | None = None, detail: str = "full",
-                 character_level: int | None = None) -> dict:
+                 character_level: int | None = None, main_skill: str | None = None) -> dict:
     """Check every gem, passive and item name of a draft build against local poe2db data. Exact
-    matches (English, 繁體中文, slug or tree id) come back under `verified` with facts and a
-    `cite` number; the rest under `unverified` with suggestions. `affixes`: "item: modifier",
-    the whole modifier as modifiers_for shows it, numbers optional ("Rings: +#% to Fire
-    Resistance"); item is a class, base or unique (armour: a base or e.g. Helmets_str). A part
-    of a modifier is not verified. Per item at most 3 prefixes and 3 suffixes, one modifier per
-    family. End the answer with `sources_markdown` (lang: en or zh-tw), unchanged. At most 40
-    entries per list (60 affixes), 120 characters each; one call per build. detail "brief":
-    names and cite numbers only. character_level (a campaign stage's level) moves what cannot
-    be had yet to `too_early` (`from_level`); modifiers get the best tier that level rolls."""
+    matches (English, 繁體中文, slug or tree id) come back under `verified` with a `cite` number;
+    the rest under `unverified` with suggestions. `affixes`: "item: modifier", the whole modifier
+    as modifiers_for shows it, numbers optional ("Rings: +#% to Fire Resistance"). A part of a
+    modifier is not verified. Per item at most 3 prefixes and 3 suffixes, one modifier per family.
+    End the answer with `sources_markdown` (lang: en or zh-tw), unchanged. At most 40 entries per
+    list (60 affixes), 120 characters each; one call per build. detail "brief": names and cite
+    numbers only. character_level moves what cannot be had yet to `too_early`. `skill_fit`
+    (main_skill, or the first skill gem): whether each passive and modifier can raise that
+    skill's damage, from its tags, weapon and the build's damage types; replace what is in
+    `replace`, check what is `partly`."""
     result = build_tools().verify_build(gems=gems, passives=passives, lang=lang, items=items, affixes=affixes,
-                                        detail=detail, character_level=character_level)
+                                        detail=detail, character_level=character_level, main_skill=main_skill)
     result.pop("sources", None)        # the same rows as sources_markdown; kept out of the tool output for size
     return result
 
@@ -284,15 +289,17 @@ def items_by(item_class: str | None = None, kind: str | None = None, text: str |
 @server.tool(title="Modifiers an item class can roll", annotations=READ_ONLY)
 @_user_errors
 def modifiers_for(item: str, group: str = "normal", affix: str | None = None, text: str | None = None,
-                  max_level: int | None = None, limit: int = 20) -> dict:
+                  max_level: int | None = None, limit: int = 20, main_skill: str | None = None) -> dict:
     """The modifiers an item class can roll: item is a class page (e.g. "Bows",
     "Body_Armours_str_dex"), a base or a unique. One entry per modifier with its tiers (1 =
     best) and required item levels. group: normal, desecrated, corrupted, essence,
     perfect_essence or socketable (runes, soul cores); affix: prefix or suffix; text filters
     the wording. A rare item holds at most 3 prefixes and 3 suffixes, and modifiers are random:
-    recommend targets in order of importance, not as certain."""
-    return build_tools().items.modifiers_for(item, group=group, affix=affix, text=text, max_level=max_level,
-                                             limit=limit)
+    recommend targets in order of importance, not as certain. main_skill (a skill gem) adds `fit`
+    to each modifier: whether it can raise that skill's damage (as in passives_with_stat)."""
+    result = build_tools().items.modifiers_for(item, group=group, affix=affix, text=text, max_level=max_level,
+                                               limit=limit)
+    return build_tools().fit_marks(result, main_skill, "modifiers") if main_skill else result
 
 
 @server.tool(title="Campaign stages and their limits", annotations=READ_ONLY)

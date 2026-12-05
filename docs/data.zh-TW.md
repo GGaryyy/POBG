@@ -82,7 +82,7 @@ uv run python -m src.tools.pob_update --dir "G:\POB\poe2\PoeCharm2-20250410"    
 請求方式：
 
 - 對 poe2db 與 GitHub 的請求會以
-  `POBG/0.15 (+https://github.com/GGaryyy/POBG; research scraper)` 表明身分，每個頁面或檔案
+  `POBG/0.16 (+https://github.com/GGaryyy/POBG; research scraper)` 表明身分，每個頁面或檔案
   請求前等待 0.8 秒（hover 片段 0.3 秒），最多嘗試三次。`refresh_gem` 同樣等待 0.8 秒，一次只發一個請求。
 - poe2db 的 `robots.txt` 只禁止 `/*/marked` 與 `/*/markdown_history`，兩者都不會被請求。單一天賦節點頁面
   （每頁 1.2 MB）刻意不抓。
@@ -138,6 +138,10 @@ uv sync
 uv run pytest            # 離線，只用合成的測試資料
 uv run ruff check .
 ```
+
+CI（`.github/workflows/ci.yml`，計畫見 `docs/plan_ci.md`）在每次推送到 `main` 與每個 pull request 時跑同樣的檢查：`ruff check src tests`
+一次，測試則在 Linux、Windows、macOS（Python 3.12）各跑一次，另加 Linux 的 Python 3.10（`pyproject.toml` 允許的最低版本）。
+`uv.lock` 與 `pyproject.toml` 不一致時，`uv sync --locked` 會直接失敗。測試不需要網路與密鑰，也不讀 `data/`。
 
 目錄：`src/catalog/`（來源目錄、probe、實體索引）、`src/scrapers/`（蒐集程式）、`src/kg/`（屬性索引、知識圖）、
 `src/tools/`（查詢服務、流派工具、PoB 匯出與更新、天賦路徑、資料狀態與更新、Claude Desktop 安裝程式、MCP server）、`skills/` 與 `.claude-plugin/`

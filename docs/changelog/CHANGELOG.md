@@ -3,9 +3,44 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/). Versioning: [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.16.0] - 2026-12-05
+
+Passives and gear modifiers must fit the main skill (`docs/plan_skill_fit.md`). A PoB tutorial (DevilCat,
+2026-12-05) showed the trap: projectile and channelling passives look strong in PoB's node power, but a melee
+main skill gets none of them. A skill's tags say what it is; a damage type needs the build to deal it (in PoE1,
+Kinetic Blast is a physical attack played with added elemental damage).
+
+### Added
+- `src/tools/skill_fit.py` and the rules in `src/catalog/skill_fit.json`: a passive line or modifier that names a
+  kind of skill (Attack, Spell, Projectile, Melee, Area …), an owner (Minions, Totems, Companions) or a weapon
+  (with Bows) fits only a main skill with that tag or weapon; one that names a damage type fits only when the
+  build deals that type: from the skill's tags and conversions, the weapon of an attack, and added, extra or
+  converted damage on gear, supports and passives (a conversion needs the type it takes; damage "to Spells"
+  feeds spells only). Situational clauses are set aside and flagged; damage over time, ailments, thorns and
+  allies are not judged; defence, attributes and leech are not damage.
+- `verify_build` takes `main_skill` (default: the first skill gem) and returns `skill_fit`: each passive and
+  target modifier with its verdict and reasons, `replace`, `partly` and the build's damage types with sources.
+- `passives_with_stat` and `modifiers_for` take `main_skill` and add `fit` to each entry.
+- The build workflow and the `poe2-advisor` skill pass the main skill when choosing passives and modifiers,
+  replace what `skill_fit` lists, add a damage source or drop a bonus to a type the build does not deal, and
+  say in one line that the check was made.
+- Tests: `tests/unit/test_skill_fit.py` (77, of which 36 lines of real 0.5.5 wording), `tests/integration/test_skill_fit_tools.py` (10).
+- An independent review (`docs/reports/code_review_2026-12-05.md`) found 4 High and several Medium wrong verdicts on
+  real data before release ("Attack and Cast Speed" fitting nothing, "Converted to" not read as a conversion, crossbow
+  skills taken for bow skills, minion skills getting your own damage, gear weapons ignored); all fixed. Whenever the
+  data cannot decide, the verdict is `cannot_judge`, never "replace"; a penalty is never a reason to replace.
+- A feasibility test (scratch only, not shipped) ran the user's Path of Building 2 headless through `lupa` and
+  confirmed the rules on Lightning Arrow: the passives they keep add 4–9 % to its damage, the ones they replace
+  0 %. A second check with PoB is planned for 0.17.0 (Windows and Linux, the user's own PoB).
+- CI (`.github/workflows/ci.yml`, `docs/plan_ci.md`): ruff, and the offline tests on Linux, Windows and macOS
+  (Python 3.12) and on Linux with Python 3.10, on every push to `main` and every pull request; a CI badge in
+  both READMEs. Until now the tests had only run on Linux.
+- `.claude/CLAUDE.md`: how the superpowers plugin fits this project's rules (plans, git, subagents, tests),
+  and `ego-browser` for web pages during development work.
 
 ### Changed
+- READMEs and `docs/tools*.md`: what the fit check does and does not judge.
+- Version 0.16.0; User-Agent `POBG/0.16`.
 - READMEs: in-game search strings are marked as in testing (not yet tried in the game), in the build answer
   list and under Limits, with what is and is not checked and how to check a string before relying on it.
 

@@ -43,6 +43,7 @@ from src.tools.lookup import (
 )
 from src.tools.pathing import PassivePathfinder
 from src.tools.search_string import SearchStrings
+from src.tools import skill_fit
 from src.tools.pob_export import (
     ATTRIBUTES,
     GEM_LEVEL,
@@ -384,12 +385,15 @@ class BuildTools:
     def verify_build(self, gems: list[str] | None = None, passives: list[str] | None = None,
                      lang: str | None = None, items: list[str] | None = None,
                      affixes: list[str] | None = None, detail: str = "full",
-                     character_level: int | None = None) -> dict:
+                     character_level: int | None = None, main_skill: str | None = None) -> dict:
         """Facts and sources for every name that matches local data exactly; the rest is
         reported in `unverified` with close names as suggestions. `affixes` are "item: modifier"
         strings, checked against what that item class can roll. With `character_level`, gems,
         items and modifiers that cannot be had yet go to `too_early` with the level they can be
-        had from, and a modifier's `best` is the best tier that level can roll."""
+        had from, and a modifier's `best` is the best tier that level can roll. `skill_fit` says
+        whether each passive and modifier can raise the main skill's damage (`main_skill`, or the
+        first skill gem), from its tags, weapons and the build's damage types."""
+        _cap(main_skill, "main_skill", MAX_NAME_LEN)
         if detail not in DETAIL_LEVELS:
             raise BadArgument(f"detail must be one of {DETAIL_LEVELS}")
         level = level_argument(character_level, "character_level")
@@ -432,6 +436,7 @@ class BuildTools:
                          *({"input": f["input"], "name": f["modifier"], "kind": "affix",
                             "from_level": f["lowest"]["level"]} for f in early_affixes)]
         sources = number_sources(verified_gems + verified_passives + verified_items + verified_affixes)
+        fit = self.skill_fit(main_skill, verified_gems, verified_passives, verified_items, verified_affixes)
         verified_affixes = [_compact_affix(fact, lang) for fact in verified_affixes]
         verified = {"gems": verified_gems, "passives": verified_passives}
         if items or affixes:
@@ -444,9 +449,101 @@ class BuildTools:
             "sources": sources,
             "sources_markdown": render_sources(sources, unverified, lang),
         }
+        if fit is not None:
+            result["skill_fit"] = fit
         if level is not None:
             result = {"character_level": level, **result, "too_early": too_early}
         return result
+
+    # -- does it fit the main skill ---------------------------------------------
+
+    def skill_fit(self, main_skill: str | None, gems: list[dict], passives: list[dict], items: list[dict],
+                  affixes: list[dict]) -> dict | None:
+        """Which passives and target modifiers can raise the main skill's damage (src/tools/skill_fit.py).
+        None when the build names no skill gem."""
+        rules = self._fit_rules()
+        main = self._main_skill(main_skill, gems)
+        if main is None:
+            return None if main_skill in (None, "") else {"main_skill": main_skill,
+                                                           "error": "the main skill is not a verified skill gem"}
+        record = self.lookup._gem_record(main["kind"], main["slug"])
+        weapons = {_class_label(f) for f in [*items, *affixes] if _class_label(f) in rules["weapon_classes"]}
+        skill = skill_fit.skill_from(record, rules, weapons, self._fit_sources(main, gems, passives, items, affixes, rules,
+                                                                               set(record.get("tags") or [])))
+        judged_passives = [{"name": f["name"], **skill_fit.judge(f.get("stats") or [], skill, rules)} for f in passives]
+        judged_affixes = [{"input": f["input"], **skill_fit.judge(_fit_text(f, rules).split("\n"), skill, rules)}
+                          for f in affixes]
+        entries = judged_passives + judged_affixes
+        supports = [g["name"] for g in gems if g.get("kind") == "support_gem"]
+        return {
+            **({"warning": f"{skill.name} has no Attack, Spell or Minion tag and deals no damage type of its own: "
+                           "give the skill that deals the damage as main_skill"}
+               if not skill.tags & {skill_fit.ATTACK, skill_fit.SPELL, skill_fit.MINION} and not skill.types else {}),
+            **({"note": "supports count as damage sources whether or not they are linked to the main skill: "
+                        f"{', '.join(supports)}"} if supports else {}),
+            "main_skill": skill.name, "tags": sorted(skill.tags), "weapons": sorted(skill.weapons),
+            "damage_types": {kind: found[:3] for kind, found in sorted(skill.types.items())},
+            "passives": [_fit_entry(e) for e in judged_passives], "affixes": [_fit_entry(e) for e in judged_affixes],
+            "replace": [_fit_name(e) for e in entries if e["verdict"] in skill_fit.FLAGGED],
+            "partly": [_fit_name(e) for e in entries if e.get("partly")],
+            "cannot_judge": [_fit_name(e) for e in entries if e["verdict"] == skill_fit.CANNOT_JUDGE],
+        }
+
+    def fit_marks(self, result: dict, main_skill: str, kind: str) -> dict:
+        """`result` of passives_with_stat (kind "passives") or modifiers_for (kind "modifiers") with a
+        `fit` on each entry for the main skill alone: what the rest of the build adds is not known
+        yet, so a damage type the skill does not deal itself reads no_damage_of_this_type."""
+        _require(main_skill, "main_skill")
+        _cap(main_skill, "main_skill", MAX_NAME_LEN)
+        rules = self._fit_rules()
+        main = self._main_skill(main_skill, [])
+        if main is None:
+            raise BadArgument(f"main_skill must be a skill gem; {main_skill!r} is not one in the local data")
+        record = self.lookup._gem_record(main["kind"], main["slug"])
+        skill = skill_fit.skill_from(record, rules)
+        if kind == "passives":
+            nodes = (result.get("without_page") or {}).get("nodes") or []
+            for entry in [*(result.get("with_page") or []), *nodes]:
+                entry["fit"] = _fit_mark(skill_fit.judge([entry.get("line") or ""], skill, rules))
+        else:
+            item_class = (result.get("item_class") or {}).get("label")
+            for family in result.get("families") or []:
+                best = family["tiers"][0] if family.get("tiers") else {}
+                line = _fit_text({"best": {"text": best.get("text") or ""}, "item_class": item_class}, rules)
+                family["fit"] = _fit_mark(skill_fit.judge(line.split("\n"), skill, rules))
+        result["main_skill"] = {"name": skill.name, "tags": sorted(skill.tags),
+                                "damage_types": sorted(skill.types)}
+        return result
+
+    def _fit_rules(self) -> dict:
+        if getattr(self, "_fit_rules_cache", None) is None:
+            self._fit_rules_cache = skill_fit.load_rules()
+        return self._fit_rules_cache
+
+    def _main_skill(self, main_skill: str | None, gems: list[dict]) -> dict | None:
+        if main_skill not in (None, ""):
+            fact = next((g for g in gems if _name_key(main_skill) in {_name_key(g["input"]), _name_key(g["name"]),
+                                                                       _name_key(g["slug"])}), None)
+            fact = fact or self.gem_fact(main_skill)
+            return fact if fact and fact.get("kind") != "support_gem" else None
+        return next((g for g in gems if g.get("kind") == "skill_gem"), None)
+
+    def _fit_sources(self, main: dict, gems: list[dict], passives: list[dict], items: list[dict], affixes: list[dict],
+                     rules: dict, tags: set[str]) -> list[tuple[str, str]]:
+        """(label, line) for everything else in the build that can make it deal a damage type."""
+        out = []
+        for g in gems:
+            if g["slug"] != main["slug"] and g.get("kind") == "support_gem":
+                out += [(f"support {g['name']}", line) for line in [*(g.get("stats") or []), g.get("description") or ""]]
+        for f in items:
+            if _class_label(f) in rules["weapon_classes"] and skill_fit.ATTACK not in tags:
+                continue                       # a weapon's own lines feed only attacks made with it
+            out += [(f"item {f['name']}", line) for line in f.get("lines") or [] if isinstance(line, str)]
+        for f in affixes:
+            out += [(f"gear {f['item']}", line) for line in _fit_text(f, rules).split("\n")]
+        for f in passives:
+            out += [(f"passive {f['name']}", line) for line in f.get("stats") or []]
+        return out
 
     def _split_too_early(self, facts: list[dict], level: int) -> tuple[list[dict], list[dict]]:
         """Gem facts a character of `level` can have, and the rest with their `from_level`."""
@@ -1945,3 +2042,54 @@ def _returned_fact(fact: dict, detail: str) -> dict:
     if detail == "brief":
         return {k: fact[k] for k in BRIEF_KEYS if k in fact}
     return {k: v for k, v in fact.items() if k != "sources"}
+
+
+def _fit_text(fact: dict, rules: dict) -> str:
+    """A target modifier's line for the fit rules: its best tier in English. Added damage on a weapon
+    is the weapon's own damage, which only attacks made with it use."""
+    text = fact["best"]["text"] if isinstance(fact.get("best"), dict) else fact.get("modifier") or ""
+    weapon = _class_label(fact) in rules["weapon_classes"]
+    lines = []
+    for line in text.split("\n"):
+        if weapon and re.match(r"adds? ", line, re.IGNORECASE) and not re.search(r"\bto (attacks|spells)\b", line, re.I):
+            line = f"{line} to Attacks"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _fit_entry(entry: dict) -> dict:
+    """A judged passive or modifier as returned: lines only when it is not a plain fit."""
+    out = {k: entry[k] for k in ("name", "input") if k in entry}
+    out["verdict"] = entry["verdict"]
+    shown = [row for row in entry["lines"] if row["verdict"] != skill_fit.NOT_DAMAGE]
+    if entry["verdict"] != skill_fit.FITS or entry.get("partly") or any(
+            row.get("situational") or row["verdict"] == skill_fit.PENALTY for row in shown):
+        out["lines"] = shown
+    for key in ("partly", "other_effects"):
+        if entry.get(key):
+            out[key] = entry[key]
+    return out
+
+
+def _fit_name(entry: dict) -> str:
+    return entry.get("name") or entry.get("input")
+
+
+def _fit_mark(judged: dict) -> dict:
+    """The fit of one listed passive line or modifier: the verdict and, when it does not fit, why."""
+    flagged = [row for row in judged["lines"] if row["verdict"] in skill_fit.FLAGGED]
+    out = {"verdict": judged["verdict"]}
+    if judged["verdict"] in skill_fit.FLAGGED and flagged:
+        out["reason"] = flagged[0].get("reason")
+    situational = [row["situational"] for row in judged["lines"] if row.get("situational")]
+    if situational:
+        out["situational"] = situational[0]
+    if judged.get("partly"):
+        out["partly"] = judged["partly"]
+    return out
+
+
+def _class_label(fact: dict) -> str | None:
+    """An item class as the fit rules name it: modifier pages are slugs ("Two_Hand_Maces")."""
+    value = fact.get("item_class")
+    return value.replace("_", " ") if isinstance(value, str) else None

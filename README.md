@@ -2,6 +2,8 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
+[![CI](https://github.com/GGaryyy/POBG/actions/workflows/ci.yml/badge.svg)](https://github.com/GGaryyy/POBG/actions/workflows/ci.yml)
+
 Ask your AI assistant about **Path of Exile 2** (in English or Traditional Chinese) and get
 answers taken from real game data, with a link to where each fact came from and the date it
 was fetched. Ask for a build
@@ -126,7 +128,9 @@ Every build answer contains:
 
 - **Skills and supports**, each with the reason from its gem record.
 - **Passives**: the targets, the route to reach them and the points used out of 123 (+8
-  ascendancy).
+  ascendancy). Each passive and gear modifier is checked against the main skill: a bonus the skill
+  cannot get (melee damage for a bow skill, spell damage for an attack) is replaced, and a bonus to a
+  damage type the build does not deal (cold damage on a physical attack) needs a source of that type.
 - **Gear**: a base or unique per slot, and for rares up to 3 prefixes and 3 suffixes to look
   for, in order of importance, with an **in-game search string** per slot (**in testing**, see
   [Limits](#limits)): paste it into the stash or a vendor's search box and the items with those
@@ -233,7 +237,9 @@ terminal there. Request counts per scope and more notes: [docs/data.md](docs/dat
 - The data is a snapshot (gems 2026-11-10, items, glossary and ladder 2026-11-11, campaign
   2026-11-14, currency and atlas 2026-11-17). Balance patches change numbers; `/pobg:status` shows the age and `/pobg:update` refreshes it.
 - POBG checks that every name exists and quotes its facts; it does not judge how strong a build
-  is or calculate damage. PoB does the maths.
+  is or calculate damage. PoB does the maths. Whether a passive or modifier fits the main skill is
+  read from the skill's tags, its weapon and the build's damage types; damage over time, ailments and
+  bonuses that depend on special mechanics are reported as not judged.
 - Modifiers are random: the gear in an answer is a target to look for, not a promise.
 - The passive route is a good one, not a proven shortest one; weapon-set passive points and
   jewels are not planned.

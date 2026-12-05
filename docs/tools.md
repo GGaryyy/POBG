@@ -14,16 +14,16 @@ the `build_workflow` tool) and, for Claude Code, in
 |---|---|
 | `lookup_entity` | name (English / 繁中) → entity, kind, both poe2db URLs (gems, passives, glossary terms, items, campaign areas, quests and bosses, currency) |
 | `get_gem`, `get_passive`, `explain_keyword` | one record with its sources |
-| `passives_with_stat` | which passives give a stat |
+| `passives_with_stat` | which passives give a stat; `main_skill` adds whether each fits that skill ([below](#does-it-fit-the-main-skill)) |
 | `gems_by` | gems by tag, tier, class, weapon, kind or free text; `max_level` keeps only gems that can be had by that level |
 | `supports_for` | every support gem that can support a skill; `max_level` as in `gems_by` |
 | `reference_builds` | what ladder characters run (class, main skill, rank, gems, keystones — no character names); a build answer uses it to show how the generated build differs from the ladder, not to pick the build |
-| `verify_build` | checks a draft build's gems, passives, items and target modifiers ("Rings: +#% to Fire Resistance": the whole modifier, at most 3 prefixes and 3 suffixes per item; a partial wording comes back with candidates); returns facts, removed names and a finished source list; `character_level` moves what cannot be had yet to `too_early` and gives each modifier the best tier that level rolls |
+| `verify_build` | checks a draft build's gems, passives, items and target modifiers ("Rings: +#% to Fire Resistance": the whole modifier, at most 3 prefixes and 3 suffixes per item; a partial wording comes back with candidates); returns facts, removed names and a finished source list; `character_level` moves what cannot be had yet to `too_early` and gives each modifier the best tier that level rolls; `skill_fit` says whether each passive and modifier fits `main_skill` ([below](#does-it-fit-the-main-skill)) |
 | `path_to` | which passives to allocate, in order, to reach target passives from a class start; points against the 123 / 8 limits and the route's stat totals (approximate route); `by_stage` takes the targets in the order listed and cuts the route at each stage's points (acts and map stages) |
 | `export_pob` | a Path of Building build code: class, ascendancy, the `path_to` route, skill groups ("skill: support, support"), gear ("slot: item; modifier; modifier") and PoB Configuration options; names that do not verify, supports that cannot support the skill and modifiers the item cannot roll are listed in `not_exported` instead; `stage` holds the code to a stage (an act or a map stage such as `maps_t16` / `T16`), with one passive tree per stage. See [below](#export_pob) |
 | `get_item` | one gear base (properties, requirements, implicit) or unique item (its modifiers), with sources |
 | `items_by` | bases and uniques by item class, kind, required level or text |
-| `modifiers_for` | what an item class (or a base or unique's class) can roll: modifiers grouped by family, every tier's level and value range, prefix or suffix; also desecrated, essence, corrupted and socketable effects |
+| `modifiers_for` | what an item class (or a base or unique's class) can roll: modifiers grouped by family, every tier's level and value range, prefix or suffix; also desecrated, essence, corrupted and socketable effects; `main_skill` adds whether each fits that skill |
 | `campaign_stages` | the stages of a build: the acts, then the map stages (waystone Tier 1, 10, 16; `maps: false` leaves them out), each with the limits a build has by its end (level, passive and ascendancy points, quest Spirit, skill gem level and tiers, support gem tier, support sockets, resistance penalty), an act's permanent quest rewards, trials and bosses, and what the data does not hold. See [below](#campaign-stages) |
 | `get_area` | one campaign area, or the area of a boss: level, bosses and what they grant, connected areas, permanent rewards, the community walkthrough and the quests that name it |
 | `get_quest` | one campaign quest: type, rewards and objectives in both languages, its act |
@@ -132,6 +132,37 @@ essence guarantees on each item class is in `modifiers_for` (group `essence` or 
 `drop_level` is poe2db's DropLevel; an item that only comes from some content (a league mechanic, a boss, a
 vendor) can show a low one, such as 1. Prices, drop sources and chances, and crafting steps are not in the
 data; `not_in_data` says so.
+
+## Does it fit the main skill
+
+A skill's tags say what it is (Attack, Spell, Projectile, Melee …), not what damage it deals: an attack
+deals its weapon's physical damage plus whatever gear, supports and conversions add (in PoE1, Kinetic
+Blast is a physical attack played with added elemental damage). So two things are checked
+(`src/tools/skill_fit.py`, rules in `src/catalog/skill_fit.json`):
+
+| A line that names | Fits when | Otherwise |
+|---|---|---|
+| A kind of skill (Attack, Spell, Projectile, Melee, Area, Channelling, Warcry, Slam …) or what owns the bonus (Minions, Totems, Companions) | the main skill has that tag | `not_for_this_skill` |
+| A weapon (with Bows, with Two Handed Weapons) | the skill is an attack and the build uses that weapon (the gear's, else what the skill can use) | `not_for_this_skill`, or `cannot_judge` without a known weapon |
+| A damage type (Fire, Cold, Lightning, Chaos, Physical, Elemental) | the build deals that type | `no_damage_of_this_type` |
+
+The damage types come from the skill's tags and its own lines ("Converts 80 % of Physical damage to Lightning
+damage"), the weapon of an attack (physical), and added, extra or converted damage on the gear, supports and
+passives; a conversion needs the type it takes ("Gain X% of Cold Damage as Extra Fire" needs cold), and added
+damage "to Spells" feeds spells only. A clause that only applies sometimes ("against Burning Enemies",
+"while Shapeshifted") is set aside and reported as `situational`. Damage over time, ailments, thorns and
+allies are `cannot_judge`. Life, resistances, attributes, leech and the like are `not_damage`.
+
+- `verify_build` returns `skill_fit` for `main_skill` (or the first skill gem): each passive and target
+  modifier with its verdict and reasons, `replace` (what to replace), `partly` (fits, but one of its damage
+  lines does not: its main bonus may be one the skill does not get) and the build's `damage_types` with
+  where each comes from.
+- `passives_with_stat` and `modifiers_for` take `main_skill` and add `fit` to each entry, for the skill
+  alone (the rest of the build is not known yet).
+
+Checked on real data: for Lightning Arrow, Careful Aim, Kite Runner (projectile) and Electrifying Nature
+(lightning) fit and Smash, Brutal (melee), Potent Incantation and Raw Power (spell) are to be replaced, the
+same passives a test with Path of Building found adding 4–9 % and 0 % to the skill's damage.
 
 ## Map stages and search strings
 

@@ -59,12 +59,20 @@ BUILD_WORKFLOW = """\
    "ladder characters use it". For a staged build, plan the end of the last stage first, then each
    earlier stage: pass the stage's level as max_level to gems_by, supports_for, items_by and
    modifiers_for so that every choice can be had by then, and give a skill at most the stage's
-   support_sockets supports.
+   support_sockets supports. Once the main skill is chosen, pass it as main_skill to
+   passives_with_stat and modifiers_for: their `fit` shows which passives and modifiers the skill can
+   use. A skill's tags say what it is (Attack, Projectile, Melee), not what damage it deals: an attack
+   deals the weapon's physical damage plus what gear, supports and conversions add.
 3. Call verify_build once with every gem, passive, item and target modifier the draft build uses
    (lists take 40 entries, affixes 60). With a whole set of gear, or on a repeat check, pass
    detail="brief": you already hold the records from the lookups. For a staged build pass the last
    stage's level as character_level: drop what is in `too_early` or move it to a later stage.
 4. For each entry in `unverified`: drop the name, or replace it from its `suggestions` or a new search.
+   Pass main_skill and read `skill_fit`: replace every name in `replace` (not_for_this_skill: the
+   skill lacks the tag or weapon; no_damage_of_this_type: the build deals none of that type: replace
+   it, or add a source of that type, such as added damage on gear, and say why); for a name in
+   `partly`, say which of its bonuses the skill does not get, or pick a better one. The answer says
+   in one line that passives and modifiers were checked against the main skill's tags and damage types.
    Call verify_build again with the final list. Do this at most twice; after that, drop what is still unverified.
 5. Call path_to with the class (or ascendancy) and the verified passives. State the points it reports
    against the limits; when `over` is true, drop the passives with the largest `added_points` and call it again.
