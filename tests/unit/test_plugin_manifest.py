@@ -36,7 +36,7 @@ STATUS_SKILL = (ROOT / "skills" / "status" / "SKILL.md").read_text(encoding="utf
 UPDATE_SKILL = (ROOT / "skills" / "update" / "SKILL.md").read_text(encoding="utf-8")
 HEAVY_MODULES = ("faiss", "torch", "langchain", "langchain_core", "langgraph", "sentence_transformers", "fastapi")
 TOOL_LIKE = re.compile(r"\b(?:lookup_entity|codex_guides|get_\w+|explain_\w+|passives_\w+|gems_\w+|supports_\w+|"
-                       r"reference_\w+|verify_\w+|refresh_\w+|path_to|export_pob|build_workflow|data_status|update_data|items_by|modifiers_for|"
+                       r"reference_\w+|verify_\w+|refresh_\w+|path_to|export_pob|pob_check(?:_settings)?|build_workflow|data_status|update_data|items_by|modifiers_for|"
                        r"campaign_\w+|currency_by|waystone_mods|search_string)\b")
 
 
@@ -108,7 +108,7 @@ def test_lock_file_is_shipped_and_matches_the_project():
 
 def test_runtime_dependencies_stay_lean_and_tests_live_in_the_dev_group():
     lean = {requirement_name(dep) for dep in PYPROJECT["project"]["dependencies"]}
-    assert lean == {"mcp", "networkx", "requests", "beautifulsoup4"}
+    assert lean == {"mcp", "networkx", "requests", "beautifulsoup4", "lupa"}
     assert "pytest" in {requirement_name(dep) for dep in PYPROJECT["dependency-groups"]["dev"]}
     assert PYPROJECT["tool"]["uv"]["package"] is False
 

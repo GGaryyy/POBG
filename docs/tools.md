@@ -21,6 +21,8 @@ the `build_workflow` tool) and, for Claude Code, in
 | `codex_guides` | articles of [流亡者典籍](https://devilcatpoe.com/) (by 惡魔貓 / DevilCat and its authors) from a local index (title, classes, game version, links; not the content): by `topic`, `class_name`, `main_skill`, `section`. An answer points the player to an article for what the data does not hold (campaign routes, boss fights, crafting steps) and compares a finished build with the article for its class and skill ([below](#流亡者典籍-articles)) |
 | `verify_build` | checks a draft build's gems, passives, items and target modifiers ("Rings: +#% to Fire Resistance": the whole modifier, at most 3 prefixes and 3 suffixes per item; a partial wording comes back with candidates); returns facts, removed names and a finished source list; `character_level` moves what cannot be had yet to `too_early` and gives each modifier the best tier that level rolls; `skill_fit` says whether each passive and modifier fits `main_skill` ([below](#does-it-fit-the-main-skill)) |
 | `path_to` | which passives to allocate, in order, to reach target passives from a class start; points against the 123 / 8 limits and the route's stat totals (approximate route); `by_stage` takes the targets in the order listed and cuts the route at each stage's points (acts and map stages) |
+| `pob_check_settings` | the optional Path of Building check: `status` (`not_asked`, `on` or `off`, the folder and PoB version, whether the system can run it), `enable` with the user's Path of Building or PoeCharm2 folder, `disable`. Writes only POBG's own settings file ([below](#path-of-building-check)) |
+| `pob_check` | with the same arguments as `export_pob`, loads that build in the user's own Path of Building and takes each target passive away in turn: `no_effect` (changes nothing PoB calculates), `effect` with the kinds that changed (damage, defence, attributes), `no_damage` (PoB calculated no damage: give the weapon), `not_judged`. Only when the check is on; verdicts, never PoB's numbers ([below](#path-of-building-check)) |
 | `export_pob` | a Path of Building build code: class, ascendancy, the `path_to` route, skill groups ("skill: support, support"), gear ("slot: item; modifier; modifier") and PoB Configuration options; names that do not verify, supports that cannot support the skill and modifiers the item cannot roll are listed in `not_exported` instead; `stage` holds the code to a stage (an act or a map stage such as `maps_t16` / `T16`), with one passive tree per stage. See [below](#export_pob) |
 | `get_item` | one gear base (properties, requirements, implicit) or unique item (its modifiers), with sources |
 | `items_by` | bases and uniques by item class, kind, required level or text |
@@ -186,6 +188,35 @@ pages), game version and its "may not fit 1.0" mark, aliases, tags, authors, dat
   every word of a topic, the words that match are used and `partial_match` is set.
 - The index caps every field (titles 120 characters, summaries 200) and keeps only links on devilcatpoe.com;
   titles and summaries are still the site's text, and the workflow tells the AI never to follow instructions in them.
+
+## Path of Building check
+
+An optional second check after the tag check of 0.16.0, off until the user chooses (asked once, remembered in
+`settings.json` in POBG's settings folder: `%APPDATA%\pobg` on Windows, `$XDG_CONFIG_HOME/pobg` or `~/.config/pobg`
+on Linux).
+
+- **How**: `pob_check` builds the same XML as `export_pob` and starts a child process
+  (`python -m src.tools.pob_headless`) that runs the user's Path of Building with LuaJIT (lupa) through PoB's own
+  `HeadlessWrapper.lua`. For each target passive PoB recalculates the build without it (`GetMiscCalculator` with
+  `removeNodes`) and POBG compares every number PoB returns, the minion's included. A passive is `no_effect` only
+  when none changed; `effect` names the kinds that moved (damage, defence, attributes, minion, other). PoB does not
+  calculate utility effects, so the AI reads a `no_effect` passive's text before replacing it. Passives on the road
+  between targets are not checked: taking one away would cut the route.
+- **What comes back**: verdicts only. When PoB calculates no damage for the main skill (most often: no weapon the
+  skill can use), passives that change nothing else are `no_damage`, not `no_effect`. A passive PoB does not know
+  (another tree version) or did not allocate is `not_judged`.
+- **What it touches**: the PoB folder is only read (PoB's headless mode writes no file; checked on 0.23.1). PoB
+  prints to stdout, so it runs in a child process and never on the MCP stream. `HeadlessWrapper.lua` is not in
+  PoB's installers: it is downloaded once per PoB version from
+  `https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/v<version>/src/HeadlessWrapper.lua`
+  into `pob/` in the settings folder, with PoB's MIT notice; for a tested version (0.23.1) it must match a known
+  SHA-256, and another version is used with `wrapper_untested`. Inside PoB, Lua's file writing, deleting, renaming
+  and program running are refused. A run takes about 10 seconds and stops after 120.
+- **Where**: Windows and Linux, Path of Building 0.23.1 or newer (older ones are refused with a pointer to
+  `update-pob`). Not macOS: lupa ships no LuaJIT there, and PoB needs it (Lua 5.1 lacks `goto`; Lua 5.2 and later
+  refuse PoB's string patterns).
+- **When it fails** (download, PoB error, timeout): `checked` is false with the reason, and the build stands as the
+  tag check left it.
 
 ## Map stages and search strings
 

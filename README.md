@@ -232,6 +232,23 @@ In other AI apps `status` and `update` are prompts of the `pobg` server (the "+"
 Desktop, `/pobg.status` in VS Code, slash commands in Gemini CLI); `update-pob` is run from a
 terminal there. Request counts per scope and more notes: [docs/data.md](docs/data.md#commands).
 
+### Optional: a second check with your own Path of Building
+
+Off until you choose. The first time a build is generated, the AI asks once whether to check its passives with
+your own Path of Building; your answer is remembered, and you can turn it on or off at any time ("turn the PoB
+check on / off", or give another folder). When it is on, POBG loads the build in your PoB without its window,
+takes each target passive away in turn, and replaces those that change nothing PoB calculates (damage,
+defences, attributes, minions, anything else), after reading their text: PoB does not calculate utility effects. The answer says the passives were checked with your PoB; it shows none of PoB's
+numbers. The tag check of 0.16.0 stays the first check.
+
+- Needs Path of Building (PoE2) **0.23.1 or newer** (alone or inside PoeCharm2) and **Windows or Linux**. Not
+  macOS: the Lua runtime POBG uses has no LuaJIT build there, and PoB needs LuaJIT.
+- Your PoB folder is only read. PoB's installers do not include `HeadlessWrapper.lua`, the file that runs PoB
+  without a window; POBG downloads it once per PoB version from PoB's GitHub repository (MIT) into its own
+  settings folder (`%APPDATA%\pobg` on Windows, `~/.config/pobg` on Linux), with the choice and the folder.
+- Give the weapon in the build: without one PoB calculates no damage, and damage passives are reported as not
+  judged rather than removed.
+
 ## Limits
 
 - The data is a snapshot (gems 2026-11-10, items, glossary and ladder 2026-11-11, campaign
@@ -293,7 +310,8 @@ by MIT:
   "Wikis Content is available under CC BY-NC-SA 3.0 unless otherwise noted." That means
   attribution, non-commercial use, and sharing derived data under the same licence. Every
   record keeps its poe2db source URL as attribution.
-- The passive tree and PoB's quest tables come from PathOfBuilding-PoE2 (MIT).
+- The passive tree and PoB's quest tables come from PathOfBuilding-PoE2 (MIT). The optional PoB check downloads
+  PoB's `HeadlessWrapper.lua` (MIT) and runs your own copy of PoB; nothing of PoB is included in POBG.
 - The ladder snapshot comes from poe.ninja and stores no character or account names.
 
 Data is fetched only when someone runs an update, with an identifying User-Agent and a pause

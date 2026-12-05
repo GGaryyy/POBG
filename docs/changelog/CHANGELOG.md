@@ -3,6 +3,37 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/). Versioning: [Semantic Versioning](https://semver.org/).
 
+## [0.18.0] - 2026-12-05
+
+### Added
+- An optional second check of a build with the user's own Path of Building (PoE2 0.23.1 or newer; Windows and
+  Linux). Off until the user chooses: the build workflow asks once and remembers the answer.
+  - `pob_check_settings` (`status`, `enable` with the PoB or PoeCharm2 folder, `disable`) keeps the choice in
+    POBG's settings folder (`%APPDATA%\pobg`, `~/.config/pobg`).
+  - `pob_check` loads the build `export_pob` makes in that PoB, takes each target passive away in turn, and
+    reports which change nothing PoB calculates (main skill damage, defences, attributes). The workflow replaces
+    those and exports again, once, and says in one sentence that the passives were checked with the user's PoB.
+    No PoB numbers are shown.
+  - PoB runs without its window in a child process (`src/tools/pob_headless.py`, LuaJIT through lupa), so its
+    output never reaches the MCP stream; the PoB folder is only read. `HeadlessWrapper.lua`, which PoB's installers
+    do not include, is downloaded once per PoB version from PoB's GitHub repository (MIT).
+  - A build PoB calculates no damage for (most often: no weapon) gets its damage passives reported as not judged
+    instead of removed.
+  - Every number PoB calculates is compared (the minion's too): a passive is `no_effect` only when nothing changed,
+    and the AI reads its text before replacing it (PoB does not calculate utility effects).
+  - Not on macOS: lupa has no LuaJIT build there, and PoB needs LuaJIT (Lua 5.1 lacks `goto`; Lua 5.2 and later
+    refuse PoB's string patterns). The check says so instead of running.
+- `lupa` is a runtime dependency.
+
+### Changed
+- `build_workflow` step 10, the server instructions and the `poe2-advisor` skill: the optional PoB check.
+- User-Agent `POBG/0.18`.
+
+### Security
+- The PoB check refuses file writes, deletes, renames and running programs inside PoB, checks the downloaded
+  `HeadlessWrapper.lua` against its known SHA-256 for tested PoB versions (0.23.1), caps its size, and flags an
+  untested version. Code review: `docs/reports/code_review_2026-12-05_03.md`.
+
 ## [0.17.0] - 2026-12-05
 
 ### Added

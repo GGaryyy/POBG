@@ -45,6 +45,7 @@ from src.tools.pathing import PassivePathfinder
 from src.tools.search_string import SearchStrings
 from src.tools import skill_fit
 from src.tools.codex import CodexGuides
+from src.tools.pob_check import NOT_ON, ON, TURNED_OFF, CheckUnavailable, PobCheck
 from src.tools.pob_export import (
     ATTRIBUTES,
     GEM_LEVEL,
@@ -55,6 +56,7 @@ from src.tools.pob_export import (
     PobSkillGroup,
     PobTreeSpec,
     build_xml,
+    decode_code,
     encode_code,
     pob_level,
     upper_value,
@@ -140,6 +142,20 @@ SLOT_ALIASES = {
 }
 NUMBERED_SLOTS = {"Ring": ("Ring 1", "Ring 2"), "Charm": ("Charm 1", "Charm 2", "Charm 3")}   # "ring" = the next free one
 NO_GEAR_FACT, NO_WEAPON_FACT = 1, 2     # positions in TEXT[lang]["pob_facts"]
+POB_CHECK_NOTE = ("no_effect: taking the passive away changed nothing Path of Building calculates for this build "
+                  "(no output at all, the minion's included). Read its text first: keep it when it does something "
+                  "PoB does not calculate (a utility effect, a condition the build meets in play); replace the "
+                  "others, then call verify_build, path_to and export_pob again, once. Say in one sentence that "
+                  "the passives were checked with the user's Path of Building (pob_version); give none of PoB's "
+                  "numbers. effect.changes names the kinds that moved (damage, defence, attributes, minion, other); "
+                  "a passive whose removal helps the build (a keystone's drawback) is also an effect. not_judged: "
+                  "PoB did not know or did not allocate these; leave them as they are.")
+POB_JUDGED = ("no_effect", "no_damage", "effect")
+POB_WRAPPER_UNTESTED = ("This Path of Building version was not tested with POBG; its HeadlessWrapper.lua was "
+                        "downloaded from PoB's repository but not compared with a known copy.")
+POB_NO_DAMAGE = ("Path of Building calculated no damage for the main skill, so these passives could not be judged "
+                 "(most often the build has no weapon the skill can use): call pob_check again with the build's "
+                 "weapon in gear, or leave them as they are.")
 HIDDEN_LINE = "(Hidden)"      # unique lines the game does not show; PoB cannot read them
 SPIRIT_COST = re.compile(r"^(\d+) Spirit\b")                           # a spirit gem's `cost`
 SPIRIT_RANGE = re.compile(r"\)\s*Spirit\b")                            # "(90 — 30) Spirit": by gem level, not per level here
@@ -379,6 +395,7 @@ class BuildTools:
         self.currency = CurrencyLookup(lookup)
         self.atlas = self.campaign.atlas
         self.codex = CodexGuides(lookup)
+        self.pob = PobCheck()
         self.search = SearchStrings(self.items, self.atlas, lookup.spec)
         self._stats_by_node: dict[str, list[dict]] | None = None
 
@@ -994,6 +1011,44 @@ class BuildTools:
                    attribute: str | None = None, character_level: int | None = None,
                    gear: list[str] | None = None, config: bool = True, lang: str | None = None,
                    stage: str | None = None) -> dict:
+        return self._export(class_name, targets, skills, ascendancy, main_skill, title, attribute, character_level,
+                            gear, config, lang, stage)[0]
+
+    def pob_check(self, class_name: str, targets: list[str] | None = None, skills: list[str] | None = None,
+                  ascendancy: str | None = None, main_skill: str | None = None, attribute: str | None = None,
+                  character_level: int | None = None, gear: list[str] | None = None, config: bool = True,
+                  lang: str | None = None, stage: str | None = None) -> dict:
+        """The build export_pob makes from these arguments, loaded in the user's own Path of Building:
+        which target passives change nothing PoB calculates (every output, the minion's included).
+        Route passives between targets are not checked. Only the verdicts are returned, no numbers."""
+        if not self.pob.supported or self.pob.settings().get("pob_check") != ON:
+            return {"checked": False, "reason": self.pob.status().get("reason") or
+                    (NOT_ON if not self.pob.settings() else TURNED_OFF), "settings": self.pob.status()}
+        result, route = self._export(class_name, targets, skills, ascendancy, main_skill, None, attribute,
+                                     character_level, gear, config, lang, stage)
+        inputs = route["target_inputs"]
+        if not inputs:
+            raise BadArgument("give the build's target passives: the check takes each of them away in turn")
+        try:
+            found = self.pob.check(decode_code(result["code"]), list(inputs))
+        except CheckUnavailable as exc:
+            return {"checked": False, "reason": str(exc)}
+        rows = {i: found["nodes"].get(str(i)) or {} for i in inputs}
+        by_status = {status: [inputs[i] for i in inputs if rows[i].get("status") == status]
+                     for status in ("no_effect", "no_damage", "effect")}
+        return {"checked": True, "pob_version": found["pob_version"], "main_skill_in_pob": found["main_skill"],
+                "main_skill": result["summary"]["main_skill"], "no_effect": by_status["no_effect"],
+                "effect": [{"name": inputs[i], "changes": rows[i].get("changes") or []} for i in inputs
+                           if rows[i].get("status") == "effect"],
+                "not_judged": [inputs[i] for i in inputs if rows[i].get("status") not in POB_JUDGED],
+                **({} if found.get("wrapper_known") else {"wrapper_untested": POB_WRAPPER_UNTESTED}),
+                **({"no_damage": by_status["no_damage"], "no_damage_reason": POB_NO_DAMAGE}
+                   if by_status["no_damage"] else {}),
+                "note": POB_CHECK_NOTE}
+
+    def _export(self, class_name: str, targets: list[str] | None, skills: list[str] | None, ascendancy: str | None,
+                main_skill: str | None, title: str | None, attribute: str | None, character_level: int | None,
+                gear: list[str] | None, config: bool, lang: str | None, stage: str | None) -> tuple[dict, dict]:
         """A Path of Building build code for a class, the route to `targets` and skill groups
         ("skill: support, support"). Only names that match local data go in; everything left out
         is listed in `not_exported` with the reason. Character level, gem levels and the
@@ -1103,7 +1158,7 @@ class BuildTools:
             "not_exported": not_exported,
             "notes": notes,
             "how_to_import": text["pob_how"],
-        }
+        }, route
 
     def _attribute_plan(self, route: dict, groups: list[dict], wanted: str | None, main_colour: str | None,
                         items: list[dict] | None = None) -> dict:

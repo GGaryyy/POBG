@@ -143,6 +143,20 @@ Claude Desktop、ChatGPT 桌面版、Cursor、VS Code、Gemini CLI 等也能把 
 - **和天梯比較時**：poe.ninja 匯出的 PoB 對每個角色都開啟一組固定狀態，天梯角色的傷害可能單純因此較高。
   備註會列出天梯有開、但本流派沒有來源的狀態。
 
+### 選用：用你自己的 Path of Building 二次驗證
+
+預設不啟用。第一次生成流派時，AI 會問一次要不要用你自己的 Path of Building 驗證天賦；你的回答會被記住，之後
+隨時可以開關（說「開啟／關閉 PoB 驗證」，或給另一個資料夾）。啟用後，POBG 會在不開視窗的情況下用你的 PoB 載入
+流派，逐一拿掉每個目標天賦，把對 PoB 的計算（傷害、防禦、屬性、召喚物等所有數值）完全沒有影響的天賦，在讀過說明後換掉（PoB 不計算功能性效果）。回答會說明「已用
+你的 PoB 驗證」，不列 PoB 的數字。0.16.0 的標籤比對仍是第一層。
+
+- 需要 Path of Building（PoE2）**0.23.1 以上**（單獨安裝或在 PoeCharm2 裡），以及 **Windows 或 Linux**。不支援
+  macOS：POBG 使用的 Lua 執行環境在 macOS 上沒有 LuaJIT，而 PoB 需要 LuaJIT。
+- 你的 PoB 資料夾只會被讀取。PoB 安裝版不附 `HeadlessWrapper.lua`（不開視窗執行 PoB 的檔案）；POBG 會依你的
+  PoB 版本，從 PoB 的 GitHub repo（MIT）下載一次，存在自己的設定資料夾（Windows 是 `%APPDATA%\pobg`，Linux 是
+  `~/.config/pobg`），選擇與資料夾也存在那裡。
+- 流派要包含武器：沒有武器時 PoB 算不出傷害，傷害類天賦會列為「無法判斷」，不會被換掉。
+
 ## 指令
 
 POBG 共有四個指令。指令名稱在 Claude Code 和 Codex 裡完全一樣，只是兩個應用叫用的符號不同：Claude Code 用 `/`，Codex 用 `$`
@@ -228,7 +242,8 @@ POBG 0.16.0「天賦與裝備詞綴要適用主技能」的檢查，是看了惡
 - poe2db.tw 的內容依照 poe2db 在其 [General disclaimer](https://poe2db.tw/us/General_disclaimer)
   頁面的聲明使用（2026-11-11 讀取）：「Wikis Content is available under CC BY-NC-SA 3.0 unless
   otherwise noted.」也就是要標示出處、不得商業使用，衍生資料須以相同授權分享。每筆紀錄都保留 poe2db 來源網址作為出處標示。
-- 天賦樹與 PoB 的任務資料取自 PathOfBuilding-PoE2（MIT）。
+- 天賦樹與 PoB 的任務資料取自 PathOfBuilding-PoE2（MIT）。選用的 PoB 驗證會下載 PoB 的 `HeadlessWrapper.lua`（MIT），
+  並執行你自己的 PoB；POBG 本身不含 PoB 的任何檔案。
 - 天梯快照取自 poe.ninja，不保存角色或帳號名稱。
 
 只有在有人執行更新時才會抓取資料，請求會表明身分並在每次請求之間等待；所有網址列在

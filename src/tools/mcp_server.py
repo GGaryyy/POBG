@@ -45,6 +45,10 @@ READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 READ_ONLY_NETWORK = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 NETWORK_WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True,
                                 open_world_hint=True)
+# the Path of Building check writes only POBG's own config folder (settings, a downloaded wrapper)
+LOCAL_SETTING = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
+                                open_world_hint=False)
+POB_RUN = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
 
 server = MCPServer(SERVER_NAME, instructions=INSTRUCTIONS, version=__version__)
 _service: LookupService | None = None
@@ -276,6 +280,35 @@ def export_pob(class_name: str, targets: list[str] | None = None, skills: list[s
                                     main_skill=main_skill, title=title, attribute=attribute,
                                     character_level=character_level, gear=gear, config=config, lang=lang,
                                     stage=stage)
+
+
+@server.tool(title="Path of Building check: settings", annotations=LOCAL_SETTING)
+@_user_errors
+def pob_check_settings(action: str = "status", folder: str | None = None) -> dict:
+    """The optional second check of a build with the user's own Path of Building (PoE2, 0.23.1 or
+    newer; Windows and Linux, not macOS). Off until the user chooses. action: "status" (state:
+    not_asked, on or off; the folder and PoB version), "enable" with `folder` (the Path of Building
+    or PoeCharm2 folder the user gives), "disable". When status says not_asked, ask the user once
+    whether to use it, then enable or disable as they answer. Saves only POBG's own settings file;
+    the PoB folder is only read."""
+    return build_tools().pob.settings_action(action, folder)
+
+
+@server.tool(title="Check a build with Path of Building", annotations=POB_RUN)
+@_user_errors
+def pob_check(class_name: str, targets: list[str] | None = None, skills: list[str] | None = None,
+              ascendancy: str | None = None, main_skill: str | None = None, attribute: str | None = None,
+              character_level: int | None = None, gear: list[str] | None = None, config: bool = True,
+              lang: str | None = None, stage: str | None = None) -> dict:
+    """Load the build export_pob makes from the same arguments in the user's own Path of Building and
+    take each target passive away in turn: `no_effect` lists the ones that change nothing PoB
+    calculates (any output, the minion's included); read their text before replacing them. Only when pob_check_settings is on; else
+    `checked` is false with the reason. Give the build's weapon in `gear`, or damage passives cannot
+    be judged (`no_damage`). Returns verdicts, never PoB's numbers. Takes about 10 seconds; the first
+    use per PoB version downloads PoB's HeadlessWrapper.lua (MIT) from GitHub."""
+    return build_tools().pob_check(class_name, targets=targets, skills=skills, ascendancy=ascendancy,
+                                   main_skill=main_skill, attribute=attribute, character_level=character_level,
+                                   gear=gear, config=config, lang=lang, stage=stage)
 
 
 @server.tool(title="Item base or unique", annotations=READ_ONLY)

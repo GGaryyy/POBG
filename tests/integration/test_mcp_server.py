@@ -21,7 +21,7 @@ from tests.support import html
 pytestmark = pytest.mark.integration
 
 TOOLS = ["lookup_entity", "get_gem", "get_passive", "passives_with_stat", "explain_keyword", "gems_by",
-         "supports_for", "reference_builds", "codex_guides", "verify_build", "path_to", "export_pob", "get_item", "items_by",
+         "supports_for", "reference_builds", "codex_guides", "verify_build", "path_to", "export_pob", "pob_check_settings", "pob_check", "get_item", "items_by",
          "modifiers_for", "campaign_stages", "get_area", "get_quest", "campaign_by", "get_currency",
          "currency_by", "waystone_mods", "search_string", "refresh_gem", "build_workflow",
          "data_status", "update_data"]
@@ -163,7 +163,7 @@ def prompt_text(name, args):
 
 def test_server_version_is_package_version():
     from src import __version__
-    assert __version__ == "0.17.0" and mcp_server.server.version == __version__
+    assert __version__ == "0.18.0" and mcp_server.server.version == __version__
     assert mcp_server.server.name == mcp_server.SERVER_NAME == "pobg"
 
 

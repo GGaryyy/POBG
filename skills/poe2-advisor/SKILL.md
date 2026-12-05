@@ -193,6 +193,20 @@ When no article fits, give the site's address. Add the returned `source_markdown
    comparing with a ladder character, say which of poe.ninja's assumed states this build lacks. An older
    PoB skips or refuses what it does not have: suggest the `pobg:update-pob` command
    (`/pobg:update-pob` in Claude Code, `$pobg:update-pob` in Codex).
+10. Optional second check with the user's own Path of Building. Call `pob_check_settings` (status):
+   - `not_asked`: ask the user once: "Check the passives with your own Path of Building? It takes
+     each target passive away in turn and replaces those that change nothing (needs PoB 0.23.1 or
+     newer; Windows and Linux)." Yes: ask for the Path of Building or PoeCharm2 folder (do not
+     search the disk) and call `pob_check_settings` with `enable` and the folder. No: `disable`;
+     the question is not asked again.
+   - `on`: call `pob_check` with the same arguments as `export_pob`, the weapon included in `gear`
+     (without one, damage passives come back under `no_damage`, not judged). Replace each passive
+     in `no_effect` (nothing PoB calculates changed without it) unless its text does something PoB
+     does not calculate, such as a utility effect; then call `verify_build`, `path_to` and `export_pob` again, once. Write one
+     sentence: the passives were checked with the user's Path of Building (its `pob_version`).
+     Give none of PoB's numbers. When `checked` is false, say why in one sentence; the build stands.
+   - `off`, or `supported` false (macOS): skip; on macOS say once that the check is not available.
+   The user can turn it on or off, or change the folder, at any time: call `pob_check_settings`.
 
 ## Notes
 

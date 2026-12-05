@@ -137,7 +137,18 @@ BUILD_WORKFLOW = """\
    `not_exported`, and report `summary.attributes` and `summary.spirit`: where `need` is above `have`,
    fix the build (other gems, fewer persistent skills or Spirit-reserving supports, attribute or Spirit
    modifiers on gear) and export again, or say plainly what is missing. List the PoB Configuration
-   options in `summary.config` with their evidence: PoB's damage assumes them."""
+   options in `summary.config` with their evidence: PoB's damage assumes them.
+10. Optional second check with the user's own Path of Building: call pob_check_settings (status).
+   - not_asked: ask the user once whether to check the passives with their own Path of Building
+     (0.23.1 or newer; Windows and Linux; it takes each target passive away in turn and drops those
+     that change nothing). Yes: ask for the Path of Building or PoeCharm2 folder and call
+     pob_check_settings enable with it. No: pob_check_settings disable. Do not search the disk.
+   - on: call pob_check with the same arguments as export_pob (weapon included in `gear`). Replace
+     each passive in `no_effect` whose text does nothing PoB leaves out (a utility effect), then
+     verify_build, path_to and export_pob again, once. Say in one
+     sentence that the passives were checked with the user's Path of Building and its version; give
+     none of PoB's numbers. When `checked` is false, say why in one sentence; the build stands.
+   - off, or `supported` false (macOS): skip; on macOS say once that the check is not available there."""
 
 SERVER_INSTRUCTIONS = (
     "Path of Exile 2 data from poe2db.tw (gems, passive tree, glossary, gear, campaign, currency, atlas), English and Traditional "
@@ -164,6 +175,8 @@ SERVER_INSTRUCTIONS = (
     "compare with that 流亡者典籍 article (read the page yourself), write only from the verified facts, "
     "end the answer with the returned sources_markdown unchanged, and give the Path of Building "
     "code from export_pob after it. "
+    "Then, only if pob_check_settings says on, check the passives with pob_check (when it says not_asked, ask "
+    "the user once whether to use their own Path of Building). "
     "The build_workflow tool returns these steps in full. "
     "What the data does not hold (campaign routes, boss fights, crafting steps, league mechanics, loot filters): "
     "do not guess; call codex_guides with a topic and point the player to the article of 流亡者典籍 (by 惡魔貓). "

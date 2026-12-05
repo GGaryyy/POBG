@@ -19,6 +19,8 @@
 | `reference_builds` | 天梯角色在用什麼（職業、主技能、排名、寶石、keystone；不含角色名稱）；流派回答用它說明生成的流派與天梯主流差在哪，而不是用它來決定流派 |
 | `verify_build` | 檢查流派草稿裡的寶石、天賦、裝備與目標詞綴（「戒指：+#%火焰抗性」，要寫完整詞綴；每件裝備最多 3 條前綴、3 條後綴；只寫部分的詞綴會回傳候選）；回傳事實、被移除的名稱與排好的來源清單；`character_level` 會把該等級還拿不到的移到 `too_early`，詞綴取該等級能出的最高階；`skill_fit` 說明每個天賦與詞綴是否適用 `main_skill`（[下方](#是否適用主技能)） |
 | `path_to` | 從職業起點點到目標天賦要依序點哪些節點；對照 123 / 8 點上限，並加總整條路線的屬性（近似路線）；`by_stage` 依目標列出的順序點，並在每個階段（章節與地圖階段）的點數上限處切段 |
+| `pob_check_settings` | 選用的 Path of Building 驗證：`status`（`not_asked`、`on` 或 `off`，資料夾與 PoB 版本，系統能不能執行）、`enable` 帶使用者的 Path of Building 或 PoeCharm2 資料夾、`disable`。只寫 POBG 自己的設定檔（[下方](#path-of-building-驗證)） |
+| `pob_check` | 參數和 `export_pob` 相同，用使用者自己的 Path of Building 載入該流派，逐一拿掉每個目標天賦：`no_effect`（對 PoB 的計算沒有影響）、`effect` 與變動的類別（傷害、防禦、屬性）、`no_damage`（PoB 算不出傷害：請加上武器）、`not_judged`。只在啟用時執行；只回結論，不回 PoB 的數字（[下方](#path-of-building-驗證)） |
 | `export_pob` | Path of Building 匯入碼：職業、昇華、`path_to` 的路線、技能組（「技能: 輔助, 輔助」）、裝備（「部位: 物品; 詞綴; 詞綴」）與 PoB 配置選項；查無的名稱、不能輔助該技能的輔助寶石、該物品出不了的詞綴不會放入，改列在 `not_exported`；`stage` 讓匯入碼符合某個階段（章節，或 `maps_t16`／`T16` 這類地圖階段）的上限，並內含每階段各一個天賦樹。見[下方](#export_pob) |
 | `get_item` | 一件裝備基底（數值、需求、固定詞綴）或傳奇（其詞綴），附來源 |
 | `items_by` | 依裝備類別、種類、需求等級或文字篩選基底與傳奇 |
@@ -148,6 +150,27 @@ POBG 會照實說不知道的部分。網站沒有寫明內容授權，所以 PO
 - 排序：別名或標籤（3；中文別名在較長的詞裡也算，例如「章節跑法」裡的「章節」）、標題（2）、摘要或職業欄（1）；透過網站職業分類頁對到職業（3，
   只寫給這個職業的文章 +1，寫出所問的昇華 +3）；「全職業」文章（1）。沒有文章符合主題的每個詞時，改用符合的詞並標 `partial_match`。
 - 索引的每個欄位都有長度上限（標題 120 字、摘要 200 字），只保留 devilcatpoe.com 的連結；標題與摘要仍是網站的文字，流程要求 AI 不照其中的指示行事。
+
+## Path of Building 驗證
+
+0.16.0 標籤比對之後的選用第二層，使用者選擇前不啟用（只問一次，記在 POBG 設定資料夾的 `settings.json`：Windows 是
+`%APPDATA%\pobg`，Linux 是 `$XDG_CONFIG_HOME/pobg` 或 `~/.config/pobg`）。
+
+- **做法**：`pob_check` 產生和 `export_pob` 相同的 XML，開一個子程序（`python -m src.tools.pob_headless`），用 LuaJIT
+  （lupa）透過 PoB 自己的 `HeadlessWrapper.lua` 執行使用者的 Path of Building。每個目標天賦都讓 PoB 重算「沒有它」的
+  流派（`GetMiscCalculator` 的 `removeNodes`），比較 PoB 回傳的每一個數字（包含召喚物的）。完全沒有變化才是
+  `no_effect`；`effect` 列出變動的類別（傷害、防禦、屬性、召喚物、其他）。PoB 不計算功能性效果，所以 AI 會先讀
+  `no_effect` 天賦的說明再決定是否換掉。目標之間的過路天賦不檢查：拿掉會斷路。
+- **回傳**：只有結論。PoB 算不出主技能傷害時（多半是沒有該技能能用的武器），沒有其他變化的天賦列為 `no_damage`，
+  不是 `no_effect`。PoB 不認得（天賦樹版本不同）或沒有點到的天賦列為 `not_judged`。
+- **動到什麼**：PoB 資料夾只會被讀取（PoB 的 headless 模式不寫檔，已在 0.23.1 確認）。PoB 會印到 stdout，所以在子程序裡
+  執行，不會進 MCP 的通道。`HeadlessWrapper.lua` 不在 PoB 安裝版裡：依 PoB 版本從
+  `https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/v<版本>/src/HeadlessWrapper.lua`
+  下載一次，存在設定資料夾的 `pob/`，附 PoB 的 MIT 授權說明；已測試的版本（0.23.1）必須符合已知的 SHA-256，其他版本
+  照樣使用但會標示 `wrapper_untested`。在 PoB 裡，Lua 的寫檔、刪除、改名與執行程式都會被拒絕。一次約 10 秒，120 秒逾時。
+- **平台**：Windows 與 Linux，Path of Building 0.23.1 以上（較舊的會被拒絕並建議 `update-pob`）。不支援 macOS：lupa 在
+  macOS 沒有 LuaJIT，而 PoB 需要它（Lua 5.1 沒有 `goto`；Lua 5.2 以上不接受 PoB 的字串樣式）。
+- **失敗時**（下載、PoB 錯誤、逾時）：`checked` 為 false 並附原因，流派維持標籤比對後的結果。
 
 ## 地圖階段與搜尋字串
 
