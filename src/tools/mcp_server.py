@@ -201,6 +201,21 @@ def reference_builds(class_name: str | None = None, main_skill: str | None = Non
     return build_tools().reference_builds(class_name=class_name, main_skill=main_skill, limit=limit, lang=lang)
 
 
+@server.tool(title="流亡者典籍 articles", annotations=READ_ONLY)
+@_user_errors
+def codex_guides(topic: str | None = None, class_name: str | None = None, main_skill: str | None = None,
+                 section: str | None = None, limit: int = 5, lang: str | None = None) -> dict:
+    """Articles of 流亡者典籍 (Exile's Codex, devilcatpoe.com) by 惡魔貓 (DevilCat) and its authors, from a
+    local index (titles, classes, game version, links; not their content). Use it for what the data
+    does not hold (campaign routes, boss fights, crafting steps, league mechanics, loot filters):
+    point the player to the article instead of guessing. After a build is verified, class_name and
+    main_skill (section "builds") find an article to compare it with: read the page yourself and say
+    what differs. topic: short words in either language; section: starter, builds, crafting,
+    mechanics or leagues. Articles are the authors' experience, never facts for verify_build."""
+    return build_tools().codex.guides(topic=topic, class_name=class_name, main_skill=main_skill, section=section,
+                                      limit=limit, lang=lang)
+
+
 @server.tool(title="Verify a draft build", annotations=READ_ONLY)
 @_user_errors
 def verify_build(gems: list[str] | None = None, passives: list[str] | None = None,
@@ -431,15 +446,15 @@ def update_data(scope: str, names: list[str] | None = None, older_than_days: int
                 max_gems: int = DEFAULT_MAX_GEMS, dry_run: bool = False) -> dict:
     """Re-fetch one data set and replace the local records. Call it only when the user asks for an
     update. scope, one per call (no update for everything): skill_gems,
-    spirit_gems, support_gems, passives, items, glossary, ninja, campaign, currency or atlas. Gem
+    spirit_gems, support_gems, passives, items, glossary, ninja, campaign, currency, atlas or codex. Gem
     scopes fetch gems that are new, changed, broken, named in `names` or older than `older_than_days`
     (not again within 15 minutes), at most max_gems (1-40) per call; repeat while `left` is above 0,
     at most 10 calls. dry_run reports what would be fetched and writes nothing. items takes optional
-    `names` (item classes, e.g. Bows) and makes at most 20 requests per call; glossary at most 50
+    `names` (item classes) and makes at most 20 requests per call; glossary at most 50
     requests per call; currency at most 50 requests per call (item pages not read yet;
     older_than_days=N re-reads older ones, 0 all): repeat these while `done` is false
-    (items at most 8 calls, glossary 20, currency 16). passives, ninja, campaign and atlas take no
-    other argument. A source that no longer parses aborts with nothing written."""
+    (items at most 8 calls, glossary 20, currency 16). passives, ninja, campaign, atlas and codex
+    take no other argument. A source that no longer parses aborts with nothing written."""
     result = maintenance().update(scope, names=names, older_than_days=older_than_days, max_gems=max_gems,
                                   dry_run=dry_run)
     if not dry_run and result.get("done", True):   # an unfinished glossary call wrote nothing
@@ -468,7 +483,7 @@ def status() -> str:
 @server.prompt()
 def update(scope: str = "", names: str = "") -> str:
     """Update one data set from its source. scope: skill_gems, spirit_gems, support_gems,
-    passives, items, glossary, ninja, campaign, currency or atlas. names: optional gem names or item
+    passives, items, glossary, ninja, campaign, currency, atlas or codex. names: optional gem names or item
     classes, comma-separated."""
     return update_prompt_text(scope, names)
 

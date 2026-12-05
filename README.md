@@ -264,6 +264,24 @@ terminal there. Request counts per scope and more notes: [docs/data.md](docs/dat
 - Not covered: crafting steps, prices, spawn weights, endgame items, a few bases and meta gems
   ([details](docs/data.md#sources-and-scope-of-use)).
 
+## Recommended reading
+
+POBG answers from game data and says plainly what the data does not hold: boss tactics, campaign routes,
+crafting steps, how a build feels to play. For those, new players can read
+**[流亡者典籍 (Exile's Codex)](https://devilcatpoe.com/)** by **惡魔貓 (DevilCat)** and its authors (in Traditional
+Chinese, with an [English version](https://devilcatpoe.com/en/)): leveling builds, campaign walkthroughs,
+crafting guides and mechanics, written from play and reviewed by other authors before they go up.
+
+POBG keeps an index of the site's articles (titles, classes, game version, links; not their content). When a
+question goes beyond the data, the AI points to the matching article instead of guessing; after it generates a
+build, it reads the article for the same class and skill and says how the two differ (skills and supports,
+ascendancy and passives, gear, leveling order). The articles are the authors' experience: a build is still made
+and verified from the data alone.
+
+The check that passives and gear fit the main skill (0.16.0) came from DevilCat's Path of Building tutorial
+([YouTube](https://www.youtube.com/watch?v=AZIGhgC-K2A)). POBG copies no content from the site; it keeps an
+index and links to it. Thank you.
+
 ## Data sources and license
 
 The **code** is released under the MIT License (`LICENSE`). The **data** in `data/` is not covered

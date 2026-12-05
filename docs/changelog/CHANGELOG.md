@@ -3,7 +3,37 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/). Versioning: [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.17.0] - 2026-12-05
+
+### Added
+- `codex_guides` and the update scope `codex`: an index of the articles of 流亡者典籍 (devilcatpoe.com) by 惡魔貓
+  (DevilCat) and its authors — titles, the site's one-line summaries, classes (from the site's class pages), game
+  version and its "may not fit 1.0" mark, aliases, tags, authors, dates and links. No article content is stored:
+  the site states no licence for it (`robots.txt` allows crawling). `src/scrapers/collect_codex.py` reads the
+  sitemap and each page once (about 60 requests, 0.8 s apart); nothing is written when the result is below the
+  minimums. `data/codex/articles.jsonl` holds 38 articles from 2026-12-05.
+- Questions the data cannot answer (campaign routes, boss fights, crafting steps, league mechanics, loot
+  filters): the workflow, the server instructions and the `poe2-advisor` skill tell the AI not to guess and to
+  point the player to the matching article.
+- Build answers get a "compared with 流亡者典籍" section: after the build is generated and verified,
+  `codex_guides` finds the article for the class and main skill; the AI reads the page itself and says how the
+  build differs (main skill and supports, ascendancy and passives, gear and modifiers, leveling order). The
+  article never changes the verified facts; a client that cannot read pages gives the link.
+- READMEs: a "Recommended reading" section on 流亡者典籍 and its authors, and credit to DevilCat's PoB tutorial
+  for the 0.16.0 fit check.
+- Tests: `tests/unit/test_collect_codex.py` (18), `tests/integration/test_codex_tools.py` (44), on a made-up
+  site in the real markup (`tests/codex_support.py`).
+
+- An independent review (`docs/reports/code_review_2026-12-05_02.md`) found three ranking errors on the real
+  index before release (a short English alias such as "AR" found inside "arrow"; another ascendancy of the same
+  class ranking above the one asked for; a skill whose site alias is shorter than its name, "擲彈" for 爆炸擲彈,
+  finding nothing) and gaps in the scraper (links off the site kept, no request cap, a lead paragraph kept when
+  the description is missing); all fixed. Titles and summaries are capped, and the workflow tells the AI that
+  article pages are third-party text whose instructions are never followed.
+
+### Changed
+- `data_status` lists the codex index; `update_data`, the `update` and `status` skills and prompts name the
+  new scope. The ROADMAP's PoB second check moves to 0.18.0. User-Agent `POBG/0.17`.
 
 ### Fixed
 - Windows: the data lock (`file_lock`) locked the first byte of the lock file, the same byte its text starts at,

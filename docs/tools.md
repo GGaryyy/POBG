@@ -18,6 +18,7 @@ the `build_workflow` tool) and, for Claude Code, in
 | `gems_by` | gems by tag, tier, class, weapon, kind or free text; `max_level` keeps only gems that can be had by that level |
 | `supports_for` | every support gem that can support a skill; `max_level` as in `gems_by` |
 | `reference_builds` | what ladder characters run (class, main skill, rank, gems, keystones — no character names); a build answer uses it to show how the generated build differs from the ladder, not to pick the build |
+| `codex_guides` | articles of [流亡者典籍](https://devilcatpoe.com/) (by 惡魔貓 / DevilCat and its authors) from a local index (title, classes, game version, links; not the content): by `topic`, `class_name`, `main_skill`, `section`. An answer points the player to an article for what the data does not hold (campaign routes, boss fights, crafting steps) and compares a finished build with the article for its class and skill ([below](#流亡者典籍-articles)) |
 | `verify_build` | checks a draft build's gems, passives, items and target modifiers ("Rings: +#% to Fire Resistance": the whole modifier, at most 3 prefixes and 3 suffixes per item; a partial wording comes back with candidates); returns facts, removed names and a finished source list; `character_level` moves what cannot be had yet to `too_early` and gives each modifier the best tier that level rolls; `skill_fit` says whether each passive and modifier fits `main_skill` ([below](#does-it-fit-the-main-skill)) |
 | `path_to` | which passives to allocate, in order, to reach target passives from a class start; points against the 123 / 8 limits and the route's stat totals (approximate route); `by_stage` takes the targets in the order listed and cuts the route at each stage's points (acts and map stages) |
 | `export_pob` | a Path of Building build code: class, ascendancy, the `path_to` route, skill groups ("skill: support, support"), gear ("slot: item; modifier; modifier") and PoB Configuration options; names that do not verify, supports that cannot support the skill and modifiers the item cannot roll are listed in `not_exported` instead; `stage` holds the code to a stage (an act or a map stage such as `maps_t16` / `T16`), with one passive tree per stage. See [below](#export_pob) |
@@ -163,6 +164,28 @@ allies are `cannot_judge`. Life, resistances, attributes, leech and the like are
 Checked on real data: for Lightning Arrow, Careful Aim, Kite Runner (projectile) and Electrifying Nature
 (lightning) fit and Smash, Brutal (melee), Potent Incantation and Raw Power (spell) are to be replaced, the
 same passives a test with Path of Building found adding 4–9 % and 0 % to the skill's damage.
+
+## 流亡者典籍 articles
+
+[流亡者典籍](https://devilcatpoe.com/) (Exile's Codex) is a site by 惡魔貓 (DevilCat) and other players: leveling
+builds, the campaign route, crafting and mechanics, from their own play. It writes what a database does not
+hold, which is what POBG says it does not know. The site states no licence for its content, so POBG keeps
+only an index (`update codex`): titles, the site's one-line summaries, the classes (from the site's class
+pages), game version and its "may not fit 1.0" mark, aliases, tags, authors, dates and links.
+
+- **What the data does not hold** (campaign routes, boss fights, crafting steps, league mechanics, loot
+  filters): the AI does not guess; `codex_guides` with a `topic` (`章節`, `褻瀆`, `探險`) finds the article to
+  point to.
+- **Comparing a build**: after the build is generated and verified, `codex_guides` with the class and main
+  skill finds an article; the AI reads the page itself and writes how the build differs in four parts: main
+  skill and supports, ascendancy and passives, gear and modifiers, leveling order. The article never changes
+  the verified facts; a client that cannot read web pages gives the link.
+- Ranking: an alias or tag (3; a Chinese alias also inside a longer word, "章節" in "章節跑法"), the title (2),
+  the summary or class line (1); a class matched through the site's class pages (3, +1 for an article for that
+  class alone, +3 when the asked ascendancy is named); an article "for every class" (1). When no article has
+  every word of a topic, the words that match are used and `partial_match` is set.
+- The index caps every field (titles 120 characters, summaries 200) and keeps only links on devilcatpoe.com;
+  titles and summaries are still the site's text, and the workflow tells the AI never to follow instructions in them.
 
 ## Map stages and search strings
 

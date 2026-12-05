@@ -35,7 +35,7 @@ from src.catalog.spec import Spec, load_spec
 from src.kg.build_graph import GRAPH_PATH, build_knowledge_graph, save_graph
 from src.kg.stats import MIN_PARSED_RATIO, build_stat_index, parse_summary, write_stat_index
 from src.scrapers import collect_glossary as glossary
-from src.scrapers import collect_atlas, collect_campaign, collect_currency, collect_items
+from src.scrapers import collect_atlas, collect_campaign, collect_codex, collect_currency, collect_items
 from src.scrapers.collect_gems import CollectionError, collect_kind
 from src.scrapers.collect_passives import PassiveBuildError, load_tree_data, write_passives
 from src.scrapers.collect_passives import build as build_passives
@@ -66,8 +66,9 @@ ITEMS = "items"
 CAMPAIGN = "campaign"              # acts, areas, quests and the gem / socket rules of campaign stages
 CURRENCY = "currency"              # orbs, essences, splinters, catalysts, omens, runes and soul cores
 ATLAS = "atlas"                    # waystone tiers, the resistance penalty and waystone modifiers
-UPDATE_SCOPES = (*GEM_SCOPES, PASSIVES, ITEMS, GLOSSARY, NINJA, CAMPAIGN, CURRENCY, ATLAS)
-WHOLE_SET_SCOPES = (PASSIVES, GLOSSARY, NINJA, CAMPAIGN, ATLAS)      # re-fetched as a whole: no names, ages, caps or dry run
+CODEX = "codex"                    # the article index of 流亡者典籍 (devilcatpoe.com): no article content
+UPDATE_SCOPES = (*GEM_SCOPES, PASSIVES, ITEMS, GLOSSARY, NINJA, CAMPAIGN, CURRENCY, ATLAS, CODEX)
+WHOLE_SET_SCOPES = (PASSIVES, GLOSSARY, NINJA, CAMPAIGN, ATLAS, CODEX)      # re-fetched as a whole: no names, ages, caps or dry run
 NOT_UPDATABLE: dict[str, str] = {}      # data sets without an update scope, with the reason
 DEFAULT_MAX_GEMS = 20
 MAX_GEMS = 40                    # detail pages per call: keeps one tool call under about a minute
@@ -189,7 +190,7 @@ class DataMaintenance:
             "datasets": [*(self._gem_status(scope) for scope in GEM_SCOPES), self._passive_status(),
                          self._items_status(), self._glossary_status(), self._ladder_status(),
                          self._campaign_status(), self._currency_status(), self._atlas_status(),
-                         self._index_status()],
+                         self._codex_status(), self._index_status()],
             "update_scopes": list(UPDATE_SCOPES),
             "not_updatable": dict(NOT_UPDATABLE),
         }
@@ -265,6 +266,11 @@ class DataMaintenance:
         return {"name": ATLAS, "update_scope": ATLAS, **_dated(self.base_dir / source["mods_file"]),
                 "waystone_tiers": len(tiers) if isinstance(tiers, list) else 0}
 
+    def _codex_status(self) -> dict:
+        """Records are the indexed articles of 流亡者典籍; their content is not stored."""
+        return {"name": CODEX, "update_scope": CODEX, **_dated(self.base_dir / collect_codex.ARTICLES_FILE),
+                "site": collect_codex.SITE}
+
     def _index_status(self) -> dict:
         return {"name": "entity_index", "update_scope": None, "note": "rebuilt by every update that adds names (every scope but atlas)",
                 **_dated(self.index_path, field="built_at")}
@@ -303,6 +309,8 @@ class DataMaintenance:
                     result = self._update_currency(counting, older_than_days)
                 elif scope == ATLAS:
                     result = self._update_atlas(counting)
+                elif scope == CODEX:
+                    result = self._update_codex(counting)
                 else:
                     result = self._update_gems(scope, names or [], older_than_days, max_gems, dry_run, counting)
         except LockBusy as exc:
@@ -599,6 +607,28 @@ class DataMaintenance:
         return {"waystone_tiers": len(tiers), "area_levels": [tiers[0]["area_level"], tiers[-1]["area_level"]],
                 "resistance_penalty_rows": len(result["atlas"]["resistance_penalty"]),
                 "waystone_modifiers": len(result["mods"])}
+
+    def _update_codex(self, counting: _Counting) -> dict:
+        """The article index of 流亡者典籍 again (the sitemap and each article and class page once,
+        about 60 requests); nothing is written when the result is below the minimums."""
+        old, _ = _rows(self.base_dir / collect_codex.ARTICLES_FILE)
+        try:
+            result = collect_codex.collect(counting)
+        except (collect_codex.CodexBuildError, requests.RequestException) as exc:
+            raise ServiceUnavailable(f"{exc}. {NOTHING_WRITTEN_PAGES}") from exc
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
+            traceback.print_exc(file=sys.stderr)
+            raise ServiceUnavailable(f"the site changed shape ({type(exc).__name__}: {exc}). "
+                                     f"{NOTHING_WRITTEN_PAGES}") from exc
+        try:
+            collect_codex.write(self.base_dir, result)
+        except OSError as exc:
+            raise ServiceUnavailable(f"a data file could not be written ({exc}). {PARTIAL_WRITE}") from exc
+        ids, old_ids = {a["id"] for a in result["articles"]}, {a.get("id") for a in old}
+        return {"articles": len(result["articles"]),
+                "builds": sum(1 for a in result["articles"] if a["section"] == "builds"),
+                "classes": result["classes"], "added": sorted(ids - old_ids)[:MAX_LISTED_SLUGS],
+                "removed": sorted(i for i in old_ids - ids if i)[:MAX_LISTED_SLUGS], "skipped": result["skipped"]}
 
     def _update_currency(self, counting: _Counting, older_than_days: int | None) -> dict:
         """The listing pages again (6 requests) and the own page of each item that has none stored

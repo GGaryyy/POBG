@@ -27,6 +27,7 @@ Path of Building。
 | `ninja` | poe.ninja 目前聯盟的新快照：職業、等級、技能、keystone。不保留角色或帳號名稱 | 最多 14 |
 | `campaign` | 章節：poe2db 中英文的章節頁（區域的等級、頭目與其獎勵、任務、章節地圖、社群攻略）、PoB 的任務獎勵，以及章節階段上限用到的寶石與工匠石頁 | 約 26 |
 | `currency` | 通貨：poe2db `Stackable_Currency`、`Omen`、`Augment` 三個清單頁（中英文：效果、堆疊數量、最小詞綴等級、限制、需求等級）與每個通貨的單頁（掉落等級、類別、標籤）。已讀過的單頁會保留；`older_than_days` 會重讀較舊的（0：全部） | 6 個清單頁，加上還沒讀過的單頁；每次最多 50 個，第一次約 620 個單頁（約 13 次），之後只讀新的 |
+| `codex` | 流亡者典籍（devilcatpoe.com，惡魔貓）的文章索引：標題、摘要、職業、遊戲版本、別名、標籤、作者、日期、連結。不含文章內容 | 約 60 |
 | `atlas` | poe2db `Waystones` 換界石頁的中英文版：換界石階級與區域等級（流派的地圖階段）、各等級的元素抗性懲罰、換界石詞綴（地圖階段要避開的詞綴與 `search_string` 使用）。不讀地圖頭目、褻瀆詞綴與輿圖天賦 | 2 |
 
 範例：`/pobg:update skill_gems`、`/pobg:update support_gems Fire Attunement, Brutality I`、`/pobg:update items Bows`、
@@ -77,12 +78,13 @@ uv run python -m src.tools.pob_update --dir "G:\POB\poe2\PoeCharm2-20250410"    
 | poe2db 章節頁 | `https://poe2db.tw/us/{slug}` 與 `https://poe2db.tw/tw/{slug}`：`Act`（索引頁）、其列出且有區域的每個 `Act_N`、`Interlude`；`Uncut_Skill_Gem`、`Uncut_Spirit_Gem`、`Uncut_Support_Gems` 與其五個等級頁、三種工匠石頁（僅英文） | 區域（名稱、等級、城鎮、傳送點、頭目與其獎勵、章節地圖上的相連、社群攻略）、任務（類型、獎勵、目標）、技能寶石等級表、切割階級、未切割輔助寶石與工匠石的掉落等級 | 執行 `update campaign` 時約 25 頁，間隔 0.8 秒；加上 PoB 的 `QuestRewards.lua`（永久任務獎勵）約 26 個請求 |
 | poe2db 通貨頁 | `https://poe2db.tw/us/{slug}` 與 `https://poe2db.tw/tw/{slug}`：清單頁 `Stackable_Currency`、`Omen`、`Augment`；每個通貨的英文單頁（`/us/Chaos_Orb` 等）。不讀 `Economy` 價格頁 | 通貨：類別、中英文效果、堆疊數量、最小詞綴等級、限制、需求等級、掉落等級、類別、標籤（620 個） | 每次更新 6 個清單頁；單頁每個通貨讀一次，指定 `older_than_days` 才重讀 |
 | poe2db 換界石頁 | `https://poe2db.tw/us/Waystones` 與 `https://poe2db.tw/tw/Waystones` | 換界石階級與區域等級（16 階）、Level Resist Penalty 表（7 列）、換界石詞綴與其中英文行（106 個） | 執行 `update atlas` 時 2 頁，間隔 0.8 秒。第三、四組昇華點（60 與 80 級）是人工自 `/us/Ascendancy_class` 讀取一次，存在目錄裡 |
+| 流亡者典籍（devilcatpoe.com） | `https://devilcatpoe.com/sitemap.xml`，再讀 `starter/`、`builds/`、`crafting/`、`mechanics/`、`leagues/` 下的每個中文頁 | 只有索引：標題、網站自己的一句話摘要（`description`）、職業（`builds/class-*` 頁列出每個職業的文章）、遊戲版本與適用標記、別名、標籤、作者、日期、審稿標記、中英文頁連結。不存段落、表格、圖片或 PoB 碼：網站沒有寫明內容授權。`robots.txt`：`Allow: /` | 執行 `update codex` 時約 60 頁，間隔 0.8 秒。本 repo 內的索引抓於 2026-12-05（38 篇） |
 | poe.ninja | `https://poe.ninja/poe2/api/data/index-state`、`https://poe.ninja/poe2/api/builds/{version}/search`、`https://poe.ninja/poe2/api/builds/dictionary/{hash}` | 天梯角色的職業、等級、主技能、寶石、keystone、聯盟、排名。角色名稱與帳號名稱在寫入前就丟棄 | 每份快照約 600 個角色（數種排序各取前 100 名）：執行 `update ninja` 時最多 14 個請求，間隔 0.8 秒。本 repo 內的快照抓於 2026-11-11，聯盟為「Runes of Aldur」 |
 
 請求方式：
 
-- 對 poe2db 與 GitHub 的請求會以
-  `POBG/0.16 (+https://github.com/GGaryyy/POBG; research scraper)` 表明身分，每個頁面或檔案
+- 對 poe2db、GitHub 與 devilcatpoe.com 的請求會以
+  `POBG/0.17 (+https://github.com/GGaryyy/POBG; research scraper)` 表明身分，每個頁面或檔案
   請求前等待 0.8 秒（hover 片段 0.3 秒），最多嘗試三次。`refresh_gem` 同樣等待 0.8 秒，一次只發一個請求。
 - poe2db 的 `robots.txt` 只禁止 `/*/marked` 與 `/*/markdown_history`，兩者都不會被請求。單一天賦節點頁面
   （每頁 1.2 MB）刻意不抓。

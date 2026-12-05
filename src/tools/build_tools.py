@@ -44,6 +44,7 @@ from src.tools.lookup import (
 from src.tools.pathing import PassivePathfinder
 from src.tools.search_string import SearchStrings
 from src.tools import skill_fit
+from src.tools.codex import CodexGuides
 from src.tools.pob_export import (
     ATTRIBUTES,
     GEM_LEVEL,
@@ -377,6 +378,7 @@ class BuildTools:
         self.campaign = CampaignLookup(lookup)
         self.currency = CurrencyLookup(lookup)
         self.atlas = self.campaign.atlas
+        self.codex = CodexGuides(lookup)
         self.search = SearchStrings(self.items, self.atlas, lookup.spec)
         self._stats_by_node: dict[str, list[dict]] | None = None
 
